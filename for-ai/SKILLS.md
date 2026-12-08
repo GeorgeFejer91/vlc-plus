@@ -75,20 +75,31 @@ second evidence bus or renderer-owned sampler.
 
 ## SAIA task routing
 
-At task entry, break recurring For AI workflows into steps. Route each eligible
-step through the SAIA API and batch related steps into one job. This includes
-routine file reads, bounded edits, format conversions, and documented commands
-for packaging, installing, or relaunching when the worker can reach the intended
-Windows environment. Read [saia-task-router](skills/saia-task-router/SKILL.md) and
-its [worker commands](skills/saia-task-router/references/workers.md).
-The bundled copy comes from
-[the For AI repository at revision 213a8ecc](https://github.com/GeorgeFejer91/for-ai-skill/tree/213a8ecc8a559ee3cce5911a6010e10e6edaa840/skills/saia-task-router).
+Apply [saia-task-router](skills/saia-task-router/SKILL.md) at task entry. Use its
+[worker commands](skills/saia-task-router/references/workers.md) with the smallest
+provider-authorized inputs. Keep credentials and participant data out of worker
+inputs. This copy is pinned to [For AI revision 213a8ecc](https://github.com/GeorgeFejer91/for-ai-skill/tree/213a8ecc8a559ee3cce5911a6010e10e6edaa840/skills/saia-task-router).
 
-Use OpenCode for file or command jobs. Give it only the files authorized for
-processing by SAIA, the expected result, and the exact existing commands needed.
-Keep credentials and participant data out of worker inputs. Include deterministic
-commands that are part of the recurring workflow in the same worker job. Use
-direct tools for standalone deterministic work outside a recurring workflow
-and to finish steps the worker cannot perform or verify.
-The parent verifies actual diffs, artifacts, and the required installed-app
-behavior on the target machine before recording completion.
+| Routine work | Default route and acceptance |
+| --- | --- |
+| File operations, format conversions, and known build or test sequences | Run the existing command or script directly. Verify its output against the expected file, schema, or test result. |
+| Repo update or sync | Run Git directly. Check the worktree, branch, and upstream before fetching and fast-forwarding. Verify the target commit and working-tree state. Return dirty or divergent cases to the parent for a decision. |
+| Push an authorized commit | Run the exact push directly after the parent pins the remote, destination ref, and source commit. Verify the actual remote ref and applicable CI. Reconcile remote state after a rejected or uncertain push before another attempt. |
+| Rebuild, reinstall, and launch | Run the project's existing commands directly on the intended Windows host. Record the source revision, installer hash, installed version and required settings evidence. Verify launch from the installed executable with the project's runtime gate. |
+| Batched receipt triage and bounded file or code judgment | Use SAIA. Give text jobs explicit precedence for conflicting or missing evidence and validate the returned record IDs and fields. Use Qwen3 30B Instruct for straightforward extraction and Qwen3 Coder Next for mixed release receipts or code. Use OpenCode when a worker needs local files or exact permitted commands and its judgment adds value. Keep the parent responsible for actual acceptance. |
+
+For delegated execution, prefer one reviewed workflow command and require the
+worker to invoke it. Verify the effects independently. A guard that stops work
+before a change is blocked. A failed operation or a mismatched effect is failed.
+Absent required evidence is unverified even when a command exits zero or the
+worker reports success. Keep machine checks authoritative for refs, hashes,
+installed versions, settings, and launch.
+
+Record the route, model when used, outcome, independent evidence, elapsed time
+including preparation and verification, retries, and any available input, cached
+input, and output tokens in the existing task evidence. Use the same fixtures and
+acceptance checks when comparing routes. For long-running work, monitor the
+process or CI job to a terminal state and then verify the effects. If delegation
+fails, finish directly within the same authorized scope. Before retrying a
+mutation, check which effects already occurred. Rerun a focused comparison after
+changing the model, worker, command, or verifier.
