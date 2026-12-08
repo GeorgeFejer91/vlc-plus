@@ -17,6 +17,7 @@ acceptance criteria pass. Do not create a duplicate progress ledger.
 | Scope | Required route |
 | --- | --- |
 | Shell output in every project | `rtk`; use supported compact commands, with raw reads for editing, parsers, hashes, and exact evidence |
+| Recurring For AI work and worker selection | [SAIA task routing](#saia-task-routing) before starting eligible work or spawning an agent |
 | Lifecycle in every project | GSD Core: `gsd-help` selects the workflow; reuse `.planning/` state when present; apply its bounded outcome/evidence discipline inline for small changes |
 | Engineering in every project | `superpowers-using-superpowers` selects relevant `superpowers-*` practices; preserve similarly named local skills |
 | Coding and review | `ponytail`, then the affected domain skill |
@@ -71,3 +72,23 @@ unavailable, follow the explicit invariants and correspondence gates in
 `PROJECT.md` and `PLANNER-INTEGRATION.md`, and report that bounded fallback.
 Do not import another project's entire agent stack or create a game engine,
 second evidence bus or renderer-owned sampler.
+
+## SAIA task routing
+
+At task entry, break recurring For AI workflows into steps. Route each eligible
+step through the SAIA API and batch related steps into one job. This includes
+routine file reads, bounded edits, format conversions, and documented commands
+for packaging, installing, or relaunching when the worker can reach the intended
+Windows environment. Read [saia-task-router](skills/saia-task-router/SKILL.md) and
+its [worker commands](skills/saia-task-router/references/workers.md).
+The bundled copy comes from
+[the For AI repository at revision 213a8ecc](https://github.com/GeorgeFejer91/for-ai-skill/tree/213a8ecc8a559ee3cce5911a6010e10e6edaa840/skills/saia-task-router).
+
+Use OpenCode for file or command jobs. Give it only the files authorized for
+processing by SAIA, the expected result, and the exact existing commands needed.
+Keep credentials and participant data out of worker inputs. Include deterministic
+commands that are part of the recurring workflow in the same worker job. Use
+direct tools for standalone deterministic work outside a recurring workflow
+and to finish steps the worker cannot perform or verify.
+The parent verifies actual diffs, artifacts, and the required installed-app
+behavior on the target machine before recording completion.

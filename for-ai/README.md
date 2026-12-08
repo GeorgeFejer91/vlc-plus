@@ -26,6 +26,7 @@ the easiest interpretation.
 | --- | --- |
 | Scope, goals, boundaries, architecture, current state | [`PROJECT.md`](./PROJECT.md) |
 | Which installed skills apply and in what order | [`SKILLS.md`](./SKILLS.md) |
+| Routine file, format, packaging, and launch work | [SAIA task routing](SKILLS.md#saia-task-routing) |
 | Acceptance criteria, commands, gates, evidence limits | [`VERIFICATION.md`](./VERIFICATION.md) |
 | Session loop, updates, Git publication, handoff | [`WORKFLOW.md`](./WORKFLOW.md) |
 | Planner/Runner JSON, schema ownership and compatibility work | [`PLANNER-INTEGRATION.md`](./PLANNER-INTEGRATION.md) |
