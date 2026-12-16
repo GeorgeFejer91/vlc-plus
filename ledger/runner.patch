@@ -292,10 +292,10 @@ index 47b3f56..ede9bae 100644
    const selection = await owned("P6", () => validateXrLayoutSelection(source.P6));
    const xrLayout = selection.status === "included" ? await owned("P6", () => (version >= 3 ? resolveSupportedSavedXrLayoutContribution : resolveSavedXrLayoutContribution)(selection.profile, {
 diff --git a/experiment-planner/web/src/research/preview-appearance.js b/experiment-planner/web/src/research/preview-appearance.js
-index 9a20f52..1ebc1cb 100644
+index 9a20f52..0b2ae82 100644
 --- a/experiment-planner/web/src/research/preview-appearance.js
 +++ b/experiment-planner/web/src/research/preview-appearance.js
-@@ -1,10 +1,31 @@
+@@ -1,10 +1,29 @@
 -import { affectPaletteColor } from "../math.js";
 +import { affectPaletteColor, hexToRgb, hsvToRgb, rgbToHsv } from "../math.js";
  
@@ -305,17 +305,15 @@ index 9a20f52..1ebc1cb 100644
  export const MAX_RENDERED_HALO_PERCENT = 10000;
  
 +export function resolveFeedbackFill(state, mode, mappedColor) {
-+  const idle = Math.hypot(state.x, state.y) < 0.005;
 +  const { colors, saturation, colorMappingEnabled, saturationMappingEnabled } = state;
 +  if (colorMappingEnabled !== false && saturationMappingEnabled !== false) {
-+    if (idle) return colors.idle;
 +    return mode === "corners" ? previewPaletteColor(state.x, state.y, colors, mode, saturation) : mappedColor;
 +  }
 +
 +  const [idleHue, idleSaturation, idleValue] = rgbToHsv(...hexToRgb(colors.idle));
 +  let hue = idleHue;
 +  let brightness = idleValue;
-+  if (colorMappingEnabled !== false && !idle) {
++  if (colorMappingEnabled !== false) {
 +    const paletteColor = previewPaletteColor(state.x, state.y, colors, mode, 1);
 +    const [paletteHue, paletteSaturation, paletteValue] = rgbToHsv(...paletteColor.match(/\d+/gu).map(Number));
 +    if (paletteSaturation > 0) hue = paletteHue;
@@ -2175,10 +2173,10 @@ index a525330..97b1356 100644
    const root = mkdtempSync(join(tmpdir(), "affect-manifest-"));
    try {
 diff --git a/test/research-runner-master.test.js b/test/research-runner-master.test.js
-index 8bba2b0..9a65e02 100644
+index 8bba2b0..41767c4 100644
 --- a/test/research-runner-master.test.js
 +++ b/test/research-runner-master.test.js
-@@ -7,11 +7,55 @@ import { enumerateLanguageRoutesV1 } from "../experiment-planner/web/src/researc
+@@ -7,11 +7,65 @@ import { enumerateLanguageRoutesV1 } from "../experiment-planner/web/src/researc
  import { reconstructPlannerRecipeSelectionV1 } from "../experiment-planner/web/src/research/planner-recipe.js";
  import { assertMasterPlanParity, resolveMasterDesktopLayoutProjection } from "../experiment-runner/src/master-presentation.js";
  import { masterTimeline } from "../experiment-runner/src/master-recipe.js";
@@ -2191,6 +2189,16 @@ index 8bba2b0..9a65e02 100644
  const inside = (box, screen) => box.x >= -1e-8 && box.y >= -1e-8
    && box.x + box.width <= screen.width + 1e-8 && box.y + box.height <= screen.height + 1e-8;
  
++test("the neutral Flubber frame uses the saved corner palette and saturation", async () => {
++  const { recipe } = await load("planner-recipe-current-v1");
++  const feedback = structuredClone(recipe.segments.P5);
++  feedback.presentation.colorAnchors = "corners";
++  Object.assign(feedback.visual.colors, { up: "#ff0000", right: "#00ff00", down: "#0000ff", left: "#ff0000", idle: "#0000ff" });
++  Object.assign(feedback.mappings.saturation, { drivenBy: "radius", min: 0, max: 1, reverse: true });
++  const state = runnerMasterFeedbackState(feedback);
++  assert.equal(resolveFeedbackFill(state, state.colorAnchorMode), "rgb(128 64 64)");
++});
++
 +test("P5 v4 fixes disabled feedback properties and bounds the chosen amplitude", async () => {
 +  const { recipe } = await load("planner-recipe-current-v1");
 +  const previous = recipe.segments.P5;
