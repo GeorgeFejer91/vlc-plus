@@ -19,7 +19,8 @@ cp "$root/vlc-qt/flubber_panel.hpp" "$root/vlc-qt/flubber_bridge.hpp" "$root/vlc
 qt_version=$(qmake-qt5 -query QT_VERSION)
 cd "$build"
 if [[ ! -f .configured ]]; then
-    BUILDCC=gcc "$source/configure" --host=x86_64-w64-mingw32 \
+    # Match VLC 3's desktop baseline and use its runtime lookup for Windows 8 address waits.
+    CPPFLAGS='-D_WIN32_WINNT=0x0601 -DWINVER=0x0601' BUILDCC=gcc "$source/configure" --host=x86_64-w64-mingw32 \
         --disable-dependency-tracking --disable-lua --disable-skins2 --disable-nls --disable-update-check \
         --disable-avcodec --disable-avformat --disable-swscale --disable-a52 --disable-mad
     touch .configured
