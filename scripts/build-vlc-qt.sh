@@ -25,9 +25,9 @@ if [[ ! -f .configured ]]; then
     touch .configured
 fi
 
-make -j"$jobs" -C compat CFLAGS='-g -O2 -Wno-error=incompatible-pointer-types'
-make -j"$jobs" -C src CFLAGS='-g -O2 -Wno-error=incompatible-pointer-types'
-make -j"$jobs" -C lib libvlc.la CFLAGS='-g -O2 -Wno-error=incompatible-pointer-types'
+make -j"$jobs" -C compat CFLAGS='-std=gnu17 -g -O2 -Wno-error=incompatible-pointer-types'
+make -j"$jobs" -C src CFLAGS='-std=gnu17 -g -O2 -Wno-error=incompatible-pointer-types'
+make -j"$jobs" -C lib libvlc.la CFLAGS='-std=gnu17 -g -O2 -Wno-error=incompatible-pointer-types'
 make -j"$jobs" -C modules -f - vlc-plus-qt-generated <<'MAKE'
 include Makefile
 .PHONY: vlc-plus-qt-dirs
@@ -38,8 +38,8 @@ vlc-plus-qt-generated: $(nodist_libqt_plugin_la_SOURCES) module.rc.lo
 MAKE
 make -j"$jobs" -C modules libqt_plugin.la \
     am__append_4=../modules/module.rc.lo LIBS_qt=-lwinmm \
-    CFLAGS='-g -O2 -Wno-error=incompatible-pointer-types' \
+    CFLAGS='-std=gnu17 -g -O2 -Wno-error=incompatible-pointer-types' \
     CXXFLAGS="-g -O2 -I/ucrt64/include/QtGui/$qt_version/QtGui -I/ucrt64/include/QtGui/$qt_version"
-make -j"$jobs" -C bin vlc.exe CFLAGS='-g -O2 -Wno-error=incompatible-pointer-types'
+make -j"$jobs" -C bin vlc.exe CFLAGS='-std=gnu17 -g -O2 -Wno-error=incompatible-pointer-types'
 strip --strip-unneeded modules/.libs/libqt_plugin.dll bin/.libs/vlc.exe
 pacman -Q > "$root/build/toolchain-packages.txt"
