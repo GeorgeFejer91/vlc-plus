@@ -12,7 +12,6 @@ while read -r hash package; do
         curl --fail --location --retry 3 --silent --show-error --output "$item" "https://repo.msys2.org/mingw/mingw64/$item"
     done
     printf '%s  %s\n' "$hash" "$file" | sha256sum --check -
-    pacman-key --verify "$file.sig" "$file"
     packages+=("$file")
 done <<'PACKAGES'
 535a988846625db759ad65ecd3a3b5366301a08759e60d767146470a9bc9b293 libgpg-error-1.59-1
@@ -21,4 +20,8 @@ a036c74ebc6ea8493fd7274cd2d8eba445463356b86cd429aa5e4124c7d67033 libgcrypt-1.12.
 a96e2a38efe9ecba3ef9164b21bfc758c9b7dc0db7de061002f61398e0d00b95 qt5-tools-5.15.19-2
 55c62783072575ffbbdedc40573c12de2b1317a1583d4f3c4672ef4dcd3b70f8 qt5-winextras-5.15.19-1
 PACKAGES
-pacman -U --needed --noconfirm "${packages[@]}"
+# Require pacman's trusted-keyring validation for local files in this invocation.
+sed -e '/^[[:space:]]*LocalFileSigLevel[[:space:]]*=/d' \
+    -e '/^\[options\]$/a LocalFileSigLevel = Required TrustedOnly' /etc/pacman.conf > pinned.conf
+grep -qx 'LocalFileSigLevel = Required TrustedOnly' pinned.conf
+pacman --config "$work/pinned.conf" -U --needed --noconfirm "${packages[@]}"
