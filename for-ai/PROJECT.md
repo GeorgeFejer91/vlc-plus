@@ -43,6 +43,13 @@ both runtimes. See [Planner integration](PLANNER-INTEGRATION.md).
 - [ ] Recheck the existing standalone 480 Hz bridge on an idle host. Under
   concurrent builds its loopback gate failed, first on latency and then on
   rate (440 Hz in the final check). This does not measure study sampling.
+- [x] Removed the neutral Base color override in the Ledger mode patch
+  at `7cf5bcd` on `codex/ledger-vlc-playback`. All 277 prepared Runner
+  tests and the frontend build passed. The native probe and both readers
+  agreed on six plans for Ledger master `5f0e08893ff0`. Chrome painted
+  RGB (128, 64, 64) on the interval and during a hidden LibVLC decode
+  with a test adapter. Ledger holds the nonrecording evidence under
+  `.for-ai-local/flubber-origin/`. No installation or push.
 - [ ] Qualify the same project in both desktop applications. Observe input,
   layout, feedback, questionnaires, repeated clips, timing, CSV and independent
   LSL/XDF capture. Check the packaged Windows menu and installed launch.
