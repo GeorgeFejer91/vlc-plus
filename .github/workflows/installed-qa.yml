@@ -27,7 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49813301301 --name vlc-plus-windows-x64 --dir bundle
+          gh run download 49822189218 --name vlc-plus-windows-x64 --dir bundle
           if ($LASTEXITCODE) {throw 'No tested installer'}
           python -m pip install pyxdf==1.18.0 pylsl==1.20.1
       - name: Real input, observed playback, session outputs and independent LSL and XDF checks

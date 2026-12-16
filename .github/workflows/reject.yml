@@ -29,7 +29,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49813301301 --name vlc-plus-windows-x64 --dir bundle
+          gh run download 49822189218 --name vlc-plus-windows-x64 --dir bundle
           if ($LASTEXITCODE) {throw 'No tested installer'}
 
       - name: Reject study before playback or acquisition

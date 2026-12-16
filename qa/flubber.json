@@ -1,27 +1,27 @@
 {
   "contentIntegrity": {
     "algorithmVersion": "planner-recipe-reproduction-v5",
-    "definitionSha256": "1e499e41a1d3791eb04fe8987ed8b5061b073ec5d3082a66516b25c86b44219c",
-    "reproductionSha256": "7947f190bfeedc3ac5b36dfb6926ae6622af4c5693ce520fcf5996afe7dfae1e",
+    "definitionSha256": "6c64a0ff90cdb24459a0f7608abfbbaddf6a9ff5c75605b0a0af628907757116",
+    "reproductionSha256": "7f804412884264243996e92aa2f8faea36090bb949e762a2272e0cf2e32b5c2e",
     "segmentSha256": {
       "P1": "d07c8189fff0dfe2fa2563e00e970e48d660ddcc831c1167219eb2bd979bf09f",
       "P2": "827ef5204e6663e5eec1553d8a36bef3aad41a72be70a19a2b3d42ea5d5f1e65",
       "P3": "e044673d0e41d3bb79e7caf09ff3fc80dc76899db0d22e9ea0e4b8b0f38458d6",
-      "P4": "5f1f87d73dfb0f8952407599d19053fc4dcad6db57272a5810875ad8c3eec40d",
-      "P5": "615fb2ef52058f49e565351e1a488a7eb4ad073eee11a335bf4ba73406af079c",
+      "P4": "f1476765b85c51f3575bdc6221015eac38dc49868450133f88d17e74e650cd91",
+      "P5": "50694ac84da2730113e267898a598d61348837290fda40a90807b7f2bf544e01",
       "P6": "afa5cf3333096e5581b5f9cd6965784ebbf507f5a9bc3a06172fa86bd8eb6792"
     }
   },
   "integrity": {
     "algorithmVersion": "planner-questionnaire-assets-v2",
-    "definitionSha256": "2fb1204804e13bbb814078a6b2953d9861f6227817d46770ed3b4c943cb892e0",
-    "reproductionSha256": "7947f190bfeedc3ac5b36dfb6926ae6622af4c5693ce520fcf5996afe7dfae1e",
+    "definitionSha256": "cf382c9f39d54c6b06f5322f51d83113588c2becf11dde6e39346e688ceeb0c8",
+    "reproductionSha256": "7f804412884264243996e92aa2f8faea36090bb949e762a2272e0cf2e32b5c2e",
     "segmentSha256": {
       "P1": "d07c8189fff0dfe2fa2563e00e970e48d660ddcc831c1167219eb2bd979bf09f",
       "P2": "7a44b18abf916a0e0b13f3e238f6d9903234fdacbba37311b60bd78517b22e8b",
       "P3": "e044673d0e41d3bb79e7caf09ff3fc80dc76899db0d22e9ea0e4b8b0f38458d6",
-      "P4": "5f1f87d73dfb0f8952407599d19053fc4dcad6db57272a5810875ad8c3eec40d",
-      "P5": "615fb2ef52058f49e565351e1a488a7eb4ad073eee11a335bf4ba73406af079c",
+      "P4": "f1476765b85c51f3575bdc6221015eac38dc49868450133f88d17e74e650cd91",
+      "P5": "50694ac84da2730113e267898a598d61348837290fda40a90807b7f2bf544e01",
       "P6": "afa5cf3333096e5581b5f9cd6965784ebbf507f5a9bc3a06172fa86bd8eb6792"
     }
   },
@@ -658,7 +658,7 @@
           "y": 90
         },
         "origin": "design-centre",
-        "overlayViewportSide": 4
+        "overlayViewportSide": 30
       },
       "fit": "contain",
       "reference": {
@@ -724,7 +724,7 @@
         "version": 1
       },
       "mappingEnabled": {
-        "color": false,
+        "color": true,
         "edgeSmoothness": false,
         "oscillationFrequency": true,
         "projectionAmplitude": false,
@@ -808,13 +808,13 @@
       "visual": {
         "colors": {
           "cursor": "#ffffff",
-          "down": "#2f80ed",
+          "down": "#20d030",
           "halo": "#93c5fd",
           "idle": "#9ca3af",
-          "left": "#eb5757",
+          "left": "#20b030",
           "outline": "#f8fafc",
-          "right": "#27ae60",
-          "up": "#f2c94c"
+          "right": "#40d050",
+          "up": "#40b050"
         },
         "flubber": {
           "outlineThickness": 2,
@@ -836,7 +836,7 @@
           "y": 0.5
         },
         "sizePercent": 32,
-        "transparency": 0.05
+        "transparency": 0
       }
     },
     "P6": {
