@@ -1,8 +1,8 @@
-Three Windows x64 installers built and tested from this repository.
+VLC+ 0.3.6 introduces desktop Ledger experiments. Open **Flubber → Open Ledger experiment…** and select the same JSON and project assets used by Experiment Runner. Experiment mode uses VLC software decoding and requires WebView2. XR and resumption of partial attempts remain unsupported.
 
-1. **01 — VLC+ 0.3.5 and Remote LSL Recorder 0.1.10.** Installs the matching pair and adds one desktop shortcut that opens both apps.
-2. **02 — VLC+ 0.3.5.** Tune Flubber, the 2D grid and Face morph in separate settings popups with a live preview. Choose Tiles or Continuous for the grid and adjust full-axis hold time independently of the tap step. VLC+ publishes playback and control actions on the LSL marker stream alongside the existing playback markers.
-3. **03 — Remote LSL Recorder 0.1.10.** The orange **Start VLC and record** button launches the selected video fullscreen. Recorder confirms the Flubber appearance lock and LSL subscriptions before playback. Appearance and layout unlock after recording stops. Use this workflow with VLC+ 0.3.5.
+1. **01 — VLC+ 0.3.6 and Remote LSL Recorder 0.1.10.** Installs the matching pair and adds one desktop shortcut that opens both apps.
+2. **02 — VLC+ 0.3.6.** Tune Flubber, the 2D grid and Face morph in separate settings popups with a live preview. Choose Tiles or Continuous for the grid and adjust full-axis hold time independently of the tap step. VLC+ publishes playback and control actions on the LSL marker stream alongside the existing playback markers.
+3. **03 — Remote LSL Recorder 0.1.10.** The orange **Start VLC and record** button launches the selected video fullscreen. Recorder confirms the Flubber appearance lock and LSL subscriptions before playback. Appearance and layout unlock after recording stops. Use this workflow with VLC+ 0.3.6.
 
 The Recorder source, UI, browser controller, locks and notices are included in this repository. Its per-launch session ID identifies the intended VLC LSL streams even when different computers have matching PIDs. Sampling and XDF recording remain in the native applications, independently of browser rendering.
 
