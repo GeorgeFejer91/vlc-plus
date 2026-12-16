@@ -1,4 +1,4 @@
-name: Check installed bridge startup against the previous release
+name: Diagnose Qt startup on a clean Windows image
 on:
   push:
     branches: [codex/ledger-diagnostic]
@@ -7,24 +7,47 @@ permissions:
 jobs:
   probe:
     runs-on: windows-2025
-    timeout-minutes: 12
+    timeout-minutes: 35
     steps:
       - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
-      - name: Fetch and authenticate previous standalone installer
+      - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
+        id: msys
+        with:
+          msystem: UCRT64
+          update: true
+          path-type: inherit
+          install: >-
+            make diffutils patch autoconf automake libtool gettext-devel pkgconf
+            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-qt5-base
+            mingw-w64-ucrt-x86_64-qt5-svg mingw-w64-ucrt-x86_64-qt5-tools
+            mingw-w64-ucrt-x86_64-qt5-winextras mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-gdb mingw-w64-ucrt-x86_64-libgcrypt mingw-w64-ucrt-x86_64-gettext-tools
+      - name: Stage diagnostic Qt build without experiment or installer
         shell: pwsh
-        env:
-          GH_TOKEN: ${{ github.token }}
         run: |
-          gh release download v0.3.5-experimental.1 --pattern '02_VLCPlus_0.3.5_Setup_x64.exe'
-          if ($LASTEXITCODE -or (Get-FileHash 02_VLCPlus_0.3.5_Setup_x64.exe).Hash -ne 'ca92c892d56818b57048a3cc2efdae0c7d0ace12ee5971ccc843eea2a2f866d2'){throw 'Hash mismatch'}
-      - name: Launch previous installed build and resolve the exact LSL streams
-        shell: pwsh
-        run: |
-          $p=Start-Process -FilePath (Resolve-Path 02_VLCPlus_0.3.5_Setup_x64.exe) -ArgumentList '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /NOICONS /TASKS= /DIR=D:\baseline' -Wait -WindowStyle Hidden -PassThru
-          if ($p.ExitCode -or !(Test-Path D:\baseline\vlc.exe)) {throw 'Failed installation'}
+          $build=Get-Content build-windows.ps1 -Raw
+          $build=$build.Substring(0,$build.IndexOf("    & (Join-Path "+'$root'+" 'ledger\build.ps1')"))+"}"+[char]10+$build.Substring($build.LastIndexOf('finally {'))
+          $build|Set-Content build-qt-check.ps1
+          $stage=Get-Content package-stock-vlc.ps1 -Raw
+          $stage=$stage.Substring(0,$stage.IndexOf('$sourceDestination =')).Replace("Copy-Item -LiteralPath (Join-Path "+'$ledger'+" 'vlc-experiment.exe') -Destination "+'$stage','')
+          $stage|Set-Content stage-qt-check.ps1
+          $msys='${{ steps.msys.outputs.msys2-location }}'
+          ./build-qt-check.ps1 -MsysRoot $msys -Jobs 4
+          ./stage-qt-check.ps1 -QtPluginPath (Resolve-Path build/vlc-native/modules/.libs/libqt_plugin.dll) -LauncherExePath (Resolve-Path build/vlc-native/bin/.libs/vlc.exe) -BridgeDllPath (Resolve-Path vlc-qt/bridge/target/release/flubber_bridge.dll) -MinGwBin "$msys/ucrt64/bin"
+          $target="build/stock-vlc-package/stage"
+          New-Item "$target/assets" -ItemType Directory
+          Copy-Item assets/face "$target/assets" -Recurse
           cargo build --manifest-path vlc-qt/bridge/Cargo.toml --release --locked --bin verify-player
-          if($LASTEXITCODE){throw 'build failed'}
-          New-Item evidence -ItemType Directory
-          Copy-Item test/fixtures/validation.mp4 evidence/
-          & ./vlc-qt/bridge/target/release/verify-player.exe D:\baseline\vlc.exe evidence/validation.mp4 evidence
-          if($LASTEXITCODE){Get-Content evidence/player.log -Tail 10;throw 'Installed baseline failed'}
+          New-Item build/diagnostics -ItemType Directory
+          Copy-Item test/fixtures/validation.mp4 build/diagnostics/
+          & ./vlc-qt/bridge/target/release/verify-player.exe "$target/vlc.exe" build/diagnostics/validation.mp4 build/diagnostics
+          if(!$LASTEXITCODE){exit 0}
+          Get-Content build/diagnostics/player.log -Tail 10
+          Get-WinEvent -FilterHashtable @{LogName='Application';Id=1000;StartTime=(Get-Date).AddMinutes(-5)} -ErrorAction SilentlyContinue |Where-Object {$_.Message -match 'vlc.exe'}|Select-Object -First 1 -ExpandProperty Message
+          Set-Location $target
+          $env:QT_QPA_PLATFORM='offscreen'
+          $env:QT_FORCE_STDERR_LOGGING='1'
+          $env:PATH="$PWD;$env:SystemRoot\System32;$env:SystemRoot"
+          & "$msys/ucrt64/bin/gdb.exe" -nx -batch -ex 'set pagination off' -ex 'set print thread-events off' -ex run -ex 'bt 25' --args ./vlc.exe --intf=qt --no-one-instance --ignore-config --no-qt-privacy-ask --no-qt-error-dialogs --no-plugins-cache --avcodec-hw=none --vout=dummy --aout=dummy --language=en --file-logging --logfile=qt.log --verbose=2 vlc://quit
+          Get-Content qt.log -Tail 30 -ErrorAction SilentlyContinue
+          throw 'Qt probe failed'
