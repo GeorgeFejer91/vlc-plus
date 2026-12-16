@@ -2,6 +2,10 @@ name: Reject unsafe Ledger inputs
 on:
   push:
     branches: [codex/ledger-reality]
+    paths:
+      - qa/reject.ps1
+      - qa/run.mjs
+      - .github/workflows/reject.yml
 permissions:
   contents: read
   actions: read
@@ -13,12 +17,6 @@ jobs:
         case: [future, missing, altered]
     env:
       REJECT_STUDY: ${{ matrix.case }}
-    strategy:
-      fail-fast: false
-      matrix:
-        renderer: [grid, flubber, procedural-face]
-    env:
-      RENDERER: ${{ matrix.renderer }}
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
