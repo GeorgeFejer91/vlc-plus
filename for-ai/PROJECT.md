@@ -32,13 +32,23 @@ both runtimes. See [Planner integration](PLANNER-INTEGRATION.md).
 - [x] Compare a reopened synthetic master with verified questionnaire files,
   real MP4s, policy v2 at 137 Hz and feedback v4. The Ledger and Runner
   working trees included mapping changes during this check. Both JS readers
-  resolved the same six language and variant cases for JSON SHA-256
+  and the VLC+ native plan probe agreed on all six language and variant cases
+  for JSON SHA-256
   `9385366b34a7090a1f246cec2bc42fd8af94e360d5c15e57383b8c9e35f2a3ae`.
+- [x] Build the Windows experiment executable. The development build was
+  compiled before the source checkpoint and reports `22a6679…-dirty`.
+  Twenty recipe checks, three playback adapter checks and three LibVLC
+  tests passed, including a hidden video window, replay, pause/resume and
+  malformed media. The separate standalone bridge release build passed.
+- [ ] Recheck the existing standalone 480 Hz bridge on an idle host. Under
+  concurrent builds its loopback gate failed, first on latency and then on
+  rate (440 Hz in the final check). This does not measure study sampling.
 - [ ] Qualify the same project in both desktop applications. Observe input,
   layout, feedback, questionnaires, repeated clips, timing, CSV and independent
   LSL/XDF capture. Check the packaged Windows menu and installed launch.
   Until then, keep playback correspondence **PARTIAL**. The VLC+ source work
-  is local on `codex/ledger-vlc-playback` from `02e6de0`, unpublished.
+  is local on `codex/ledger-vlc-playback` at source checkpoint `276bc96`,
+  unpublished.
 
 ## Goal: keyboard feedback and LSL responsiveness
 
