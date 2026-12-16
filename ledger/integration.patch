@@ -160,7 +160,31 @@
      invoke, windowObject,
      // Browser media URLs are object URLs owned by this page; desktop
      // research-media URLs need no release.
-@@ -1096,11 +1096,15 @@
+@@ -933,17 +935,20 @@
+   }
+   function renderControls() {
+     const activeBrowserRun = browserAttempt?.active === true;
+-    const locked = busy || protocol.active || activeBrowserRun || recorder?.active === true;
++    // Arming XDF binds the participant and variant. The participant still
++    // needs to choose a language before the first attempt can start.
++    const languageLocked = busy || protocol.active || activeBrowserRun;
++    const locked = languageLocked || recorder?.active === true;
+     for (const id of ["runner-open", "runner-folder", "runner-variant", "runner-attempt", "runner-record-own", "runner-discover"]) query(id).disabled = locked;
+     query("runner-validation").disabled = locked || ![3, 4, 5, 6].includes(recipe?.recipe?.version);
+     recentFiles.lock(locked);
+     root.querySelectorAll("[data-stream-key]").forEach(element => { element.disabled = locked; });
+     // An armed recorder binds the recipe, then the attempt on activation. It
+     // must not prevent the participant from completing the first form.
+-    query("runner-language-reset").disabled = locked;
++    query("runner-language-reset").disabled = languageLocked;
+     participantPicker.lock(locked || !recipe);
+     variantPicker.lock(locked || !recipe);
+-    root.querySelectorAll("[data-language-option]").forEach(element => { element.disabled = locked; });
++    root.querySelectorAll("[data-language-option]").forEach(element => { element.disabled = languageLocked; });
+     query("runner-language-reset").disabled ||= !recipe;
+     query("runner-launch").disabled = busy || protocol.active || !recipe || !participantPicker.participantId;
+     query("runner-launch").disabled ||= Boolean(recipe?.recipe && (!value("runner-variant") || recipe.recipe.presentationTarget !== "desktop-screen"));
+@@ -1096,11 +1099,15 @@
      text("runner-preparation-title", [2, 3, 4, 5, 6].includes(master?.version) ? "Experiment language" : "Participant details");
      variantPicker.adopt(candidate);
      const details = query("runner-recipe-details"); details.replaceChildren();
@@ -176,7 +200,7 @@
      ] : [
        ["Package", candidate.package.packageId], ["SHA-256", candidate.canonicalSourceByteSha256],
        ["Videos", candidate.package.assets.stimuli.length], ["Sampling", `${candidate.package.settings.experiment.samplingFrequencyHz} Hz`],
-@@ -1151,7 +1152,7 @@
+@@ -1151,7 +1155,7 @@
        const layout = masterLayoutReadiness(candidate);
        preflight = layout.compatible ? checked : { ...checked, htmlVideoStartReady: false, reasons: [...checked.reasons, layout.message] };
        text("runner-preflight", !layout.compatible ? `Saved layout cannot be honoured on this display. ${layout.message}`
@@ -185,7 +209,7 @@
          : `Master media binding incomplete. ${checked.reasons.join(" · ")}`);
        return;
      }
-@@ -1236,7 +1237,7 @@
+@@ -1236,7 +1240,7 @@
          const key = `${status.runId}:${status.position}`;
          if (masterVideoPlayback?.key !== key) {
            masterVideoPlayback = { key, state: "starting" };
@@ -194,7 +218,7 @@
            videoOccurrence = { id: key, kind: "master", position: status.position };
            const result = await validationVideo.playStep({
              workspaceId: workspace.workspaceId,
-@@ -1380,10 +1381,10 @@
+@@ -1380,10 +1384,10 @@
      if (destroyed) return;
      recentFiles.render(listing); recentExperiments = listing;
    }
@@ -207,7 +231,7 @@
      if (!loaded) return;
      const receipt = loaded.document;
      workspace = loaded.workspace ?? await invoke("research_workspace_status");
-@@ -1420,7 +1421,7 @@
+@@ -1420,7 +1424,7 @@
      if (recipe.recipe && disposition !== "new-attempt") throw new Error("Master recovery is not implemented. Start an explicitly confirmed new attempt; prior partial files remain retained.");
      if (disposition !== "finalize") {
        if (recipe.recipe) {
@@ -216,7 +240,7 @@
        } else {
          throw new Error("Legacy native experiment playback is retired in this build.");
        }
-@@ -1566,7 +1567,7 @@
+@@ -1566,7 +1570,7 @@
      destroy,
    });
    root.runner = controller;
