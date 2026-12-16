@@ -46,6 +46,10 @@ if (process.env.REJECT_STUDY) {
   }
 }
 const expected=await hash(file);
+if(vlc && !process.env.REJECT_STUDY){
+  execFileSync('pwsh',['-NoProfile','-File','qa/menu.ps1','-Exe',exe,'-Study',file],{stdio:'inherit'});
+  assert.equal(await hash(file),expected);
+}else{
 const app=spawn(exe,vlc?[file]:[],{stdio:'ignore'});
 try{
   execFileSync('pwsh',['-NoProfile','-File','qa/window.ps1','-Target',String(app.pid),...(vlc?[]:['-Study',file])],{stdio:'inherit'});
@@ -57,4 +61,5 @@ try{
   }
 }finally{
   if(app.exitCode===null)execFileSync('pwsh',['-NoProfile','-Command',"$p=Get-Process -Id "+app.pid+"; if(!$p.CloseMainWindow() -or !$p.WaitForExit(30000)){throw 'no clean exit'}"],{stdio:'inherit'});
+}
 }
