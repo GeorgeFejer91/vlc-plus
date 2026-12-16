@@ -1,0 +1,41 @@
+name: Installed synthetic Ledger session
+on:
+  push:
+    branches: [codex/ledger-reality]
+permissions:
+  contents: read
+  actions: read
+jobs:
+  playback:
+    runs-on: windows-2025
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@11d5960a326750d5838078e36cf38b85af677262
+      - uses: actions/setup-node@49933ea5288caeca8642d1e84afbd3f7d6820020
+        with:
+          node-version: '24'
+      - name: Fetch the exact tested installer
+        shell: pwsh
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh run download 49798985187 --name vlc-plus-windows-x64 --dir bundle
+          if ($LASTEXITCODE) {throw 'No tested installer'}
+          python -m pip install pyxdf==1.18.0 pylsl==1.20.1
+      - name: Real input, observed playback, session outputs and independent LSL and XDF checks
+        shell: pwsh
+        run: |
+          $setups=@(Get-ChildItem bundle -Filter 'VLC_Plus_Setup*.exe' -Recurse)
+          if($setups.Count -ne 1){throw 'Ambiguous setup'}
+          $setup=$setups[0].FullName
+          $exe=Join-Path $env:LOCALAPPDATA 'Programs/VLCPlus/vlc-experiment.exe'
+          if (Test-Path $exe) {throw 'Must be a fresh image'}
+          Get-FileHash $setup | Format-List
+          $p=Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /NOICONS /TASKS=' -WindowStyle Hidden -Wait -PassThru
+          if($p.ExitCode -or !(Test-Path $exe)){throw 'Installer failed'}
+          python -u qa/observe.py $exe
+      - uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02
+        with:
+          name: synthetic-session
+          path: verified.json
+          if-no-files-found: error

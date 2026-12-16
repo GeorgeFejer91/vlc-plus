@@ -1,0 +1,847 @@
+{
+  "contentIntegrity": {
+    "algorithmVersion": "planner-recipe-reproduction-v5",
+    "definitionSha256": "4702255c075d58a0040e1914d3bd1d678abba2a496a6a1d76eafd17953c43586",
+    "reproductionSha256": "136119d945025c428238c91a116da122fb81aaf28a95b4f8dd2d740af9d42721",
+    "segmentSha256": {
+      "P1": "d07c8189fff0dfe2fa2563e00e970e48d660ddcc831c1167219eb2bd979bf09f",
+      "P2": "827ef5204e6663e5eec1553d8a36bef3aad41a72be70a19a2b3d42ea5d5f1e65",
+      "P3": "e044673d0e41d3bb79e7caf09ff3fc80dc76899db0d22e9ea0e4b8b0f38458d6",
+      "P4": "5f1f87d73dfb0f8952407599d19053fc4dcad6db57272a5810875ad8c3eec40d",
+      "P5": "ff0c16a865f446b814d0105ba52a6708c62f944036feb31f9577f7337eade743",
+      "P6": "afa5cf3333096e5581b5f9cd6965784ebbf507f5a9bc3a06172fa86bd8eb6792"
+    }
+  },
+  "integrity": {
+    "algorithmVersion": "planner-questionnaire-assets-v2",
+    "definitionSha256": "19d0d58d39f6fd0206a9214a20ea2420c40669a198e8eb0f60bc7d0df336cc03",
+    "reproductionSha256": "136119d945025c428238c91a116da122fb81aaf28a95b4f8dd2d740af9d42721",
+    "segmentSha256": {
+      "P1": "d07c8189fff0dfe2fa2563e00e970e48d660ddcc831c1167219eb2bd979bf09f",
+      "P2": "7a44b18abf916a0e0b13f3e238f6d9903234fdacbba37311b60bd78517b22e8b",
+      "P3": "e044673d0e41d3bb79e7caf09ff3fc80dc76899db0d22e9ea0e4b8b0f38458d6",
+      "P4": "5f1f87d73dfb0f8952407599d19053fc4dcad6db57272a5810875ad8c3eec40d",
+      "P5": "ff0c16a865f446b814d0105ba52a6708c62f944036feb31f9577f7337eade743",
+      "P6": "afa5cf3333096e5581b5f9cd6965784ebbf507f5a9bc3a06172fa86bd8eb6792"
+    }
+  },
+  "policy": {
+    "acquisitionWindow": "fullAttempt",
+    "lsl": {
+      "enabled": true,
+      "markerStream": "AffectResearchMarkers",
+      "sourceId": "affect-research",
+      "stateStream": "AffectResearch",
+      "streamType": "Affect"
+    },
+    "output": {
+      "csv": true,
+      "tsv": true
+    },
+    "participantCount": 2,
+    "playback": {
+      "algorithmVersion": "complete-video-v1",
+      "audio": {
+        "muted": false,
+        "volume": 1
+      },
+      "endCondition": "decodedEnd",
+      "feedbackPlacement": "adjacent",
+      "loop": false,
+      "pauseAllowed": true,
+      "playbackRate": 1,
+      "recoveryRestart": "fromBeginning",
+      "seekingAllowed": false,
+      "startAtMs": 0
+    },
+    "samplingFrequencyHz": 137,
+    "schema": "affect-research-planner-recipe-policy",
+    "version": 2
+  },
+  "presentationTarget": "desktop-screen",
+  "recipeId": "surveyjs-fixture",
+  "schema": "affect-research-planner-recipe",
+  "segments": {
+    "P1": {
+      "schema": "affect-research-workspace-contribution",
+      "study": {
+        "id": "study-one",
+        "schema": "affect-research-study-identity",
+        "title": "Study one",
+        "version": 1
+      },
+      "version": 3,
+      "videoCatalogue": {
+        "annotationPolicy": "relative-path-reversible-v1",
+        "entries": [
+          {
+            "annotationId": "session%5Fa_clip.mp4",
+            "assetId": "asset-a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+            "byteLength": 9613,
+            "durationMs": 5000,
+            "geometry": {
+              "displayAspect": {
+                "denominator": 9,
+                "numerator": 16
+              },
+              "displayHeightPx": 1080,
+              "displayWidthPx": 1920,
+              "htmlVideoMetadata": {
+                "pixelAspectRatio": {
+                  "denominator": 1,
+                  "numerator": 1
+                },
+                "schema": "affect-research-html-video-display-metadata-receipt",
+                "sourceOrientation": {
+                  "media": {
+                    "status": "absent"
+                  },
+                  "stream": {
+                    "status": "absent"
+                  }
+                },
+                "version": 1,
+                "videoHeightPx": 1080,
+                "videoWidthPx": 1920
+              },
+              "metadataInterpretation": "html-video-element-intrinsic-dimensions",
+              "pixelAspectRatio": {
+                "denominator": 1,
+                "numerator": 1
+              },
+              "rotationDegrees": 0,
+              "source": "html-video-controlled-renderer",
+              "status": "verified"
+            },
+            "packageRelativePath": "assets/stimuli/session_a/clip.mp4",
+            "sha256": "a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+            "sourceRelativePath": "stimuli/session_a/clip.mp4"
+          },
+          {
+            "annotationId": "session-a_clip.mp4",
+            "assetId": "asset-a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+            "byteLength": 9613,
+            "durationMs": 5000,
+            "geometry": {
+              "displayAspect": {
+                "denominator": 9,
+                "numerator": 16
+              },
+              "displayHeightPx": 1080,
+              "displayWidthPx": 1920,
+              "htmlVideoMetadata": {
+                "pixelAspectRatio": {
+                  "denominator": 1,
+                  "numerator": 1
+                },
+                "schema": "affect-research-html-video-display-metadata-receipt",
+                "sourceOrientation": {
+                  "media": {
+                    "status": "absent"
+                  },
+                  "stream": {
+                    "status": "absent"
+                  }
+                },
+                "version": 1,
+                "videoHeightPx": 1080,
+                "videoWidthPx": 1920
+              },
+              "metadataInterpretation": "html-video-element-intrinsic-dimensions",
+              "pixelAspectRatio": {
+                "denominator": 1,
+                "numerator": 1
+              },
+              "rotationDegrees": 0,
+              "source": "html-video-controlled-renderer",
+              "status": "verified"
+            },
+            "packageRelativePath": "assets/stimuli/session-a/clip.mp4",
+            "sha256": "a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+            "sourceRelativePath": "stimuli/session-a/clip.mp4"
+          },
+          {
+            "annotationId": "session2_portrait.mp4",
+            "assetId": "asset-30fcb848f5a57676b5e921a404665a5f980ca2f8941ff3a2ba6857a8d495d36f",
+            "byteLength": 9600,
+            "durationMs": 5000,
+            "geometry": {
+              "displayAspect": {
+                "denominator": 16,
+                "numerator": 9
+              },
+              "displayHeightPx": 1920,
+              "displayWidthPx": 1080,
+              "htmlVideoMetadata": {
+                "pixelAspectRatio": {
+                  "denominator": 1,
+                  "numerator": 1
+                },
+                "schema": "affect-research-html-video-display-metadata-receipt",
+                "sourceOrientation": {
+                  "media": {
+                    "status": "absent"
+                  },
+                  "stream": {
+                    "status": "absent"
+                  }
+                },
+                "version": 1,
+                "videoHeightPx": 1920,
+                "videoWidthPx": 1080
+              },
+              "metadataInterpretation": "html-video-element-intrinsic-dimensions",
+              "pixelAspectRatio": {
+                "denominator": 1,
+                "numerator": 1
+              },
+              "rotationDegrees": 0,
+              "source": "html-video-controlled-renderer",
+              "status": "verified"
+            },
+            "packageRelativePath": "assets/stimuli/session2/portrait.mp4",
+            "sha256": "30fcb848f5a57676b5e921a404665a5f980ca2f8941ff3a2ba6857a8d495d36f",
+            "sourceRelativePath": "stimuli/session2/portrait.mp4"
+          }
+        ],
+        "integritySha256": "4a979b2c25604e8cd2eb407e8bce7ea47dbd0bad6b3f003ac15ee2bea1e97d32",
+        "revision": 4,
+        "schema": "affect-research-video-catalogue-contribution",
+        "version": 3
+      },
+      "workspaceLayout": {
+        "assetRoot": "assets",
+        "projectFile": "experiment.package.json",
+        "videoLibrary": "assets/stimuli"
+      }
+    },
+    "P2": {
+      "languageSelection": {
+        "algorithmVersion": "language-tree-v1",
+        "languages": [
+          {
+            "label": "en",
+            "languageId": "en",
+            "languageTag": "en",
+            "questionnaireModuleIds": [
+              "form-en",
+              "en-0",
+              "en-1"
+            ]
+          },
+          {
+            "label": "de",
+            "languageId": "de",
+            "languageTag": "de",
+            "questionnaireModuleIds": [
+              "form-de",
+              "de-0",
+              "de-1"
+            ]
+          }
+        ],
+        "nodes": [
+          {
+            "nodeId": "group",
+            "options": [
+              {
+                "label": "Study languages",
+                "optionId": "both",
+                "target": {
+                  "kind": "node",
+                  "nodeId": "language"
+                }
+              }
+            ],
+            "prompt": "Select group"
+          },
+          {
+            "nodeId": "language",
+            "options": [
+              {
+                "label": "en",
+                "optionId": "en",
+                "target": {
+                  "kind": "language",
+                  "languageId": "en"
+                }
+              },
+              {
+                "label": "de",
+                "optionId": "de",
+                "target": {
+                  "kind": "language",
+                  "languageId": "de"
+                }
+              }
+            ],
+            "prompt": "Select language"
+          }
+        ],
+        "rootNodeId": "group"
+      },
+      "presentation": {
+        "definitions": [
+          {
+            "definitionSha256": "27e88661e22f9f59784276b9d3a7c3624084ff8cd42861161b32b4dd15b36ce7",
+            "kind": "surveyjs",
+            "questionnaireId": "custom-study-en"
+          },
+          {
+            "definitionSha256": "9ac9093477d22a8c8ae4d1f144bb19d4e210853cc56d1f3cfa2f3e84713443a2",
+            "kind": "surveyjs",
+            "questionnaireId": "custom-study-de"
+          },
+          {
+            "definitionSha256": "2db29a454b5b63e0cc5d781fea09d154ee866e524c1392d994fa1f5225cf67f5",
+            "kind": "surveyjs",
+            "questionnaireId": "demographics-en"
+          },
+          {
+            "definitionSha256": "4511ba40519d7c92a9a822d5012a68aa38dbf2c7742b06ca00510ba0faf85dd9",
+            "kind": "surveyjs",
+            "questionnaireId": "demographics-de"
+          }
+        ],
+        "schema": "affect-research-questionnaire-presentation",
+        "version": 3
+      },
+      "questionnaires": {
+        "algorithmVersion": "questionnaire-asset-hooks-v1",
+        "assets": [
+          {
+            "byteLength": 459,
+            "definitionSha256": "27e88661e22f9f59784276b9d3a7c3624084ff8cd42861161b32b4dd15b36ce7",
+            "format": "surveyjs",
+            "language": "en",
+            "metadata": {
+              "completionPolicy": "allVisibleQuestions",
+              "definitionSha256": "27e88661e22f9f59784276b9d3a7c3624084ff8cd42861161b32b4dd15b36ce7",
+              "engineVersion": "3.0.4",
+              "language": "en",
+              "questionnaireId": "custom-study-en",
+              "questionnaireVersion": "1",
+              "schema": "affect-research-surveyjs-definition",
+              "source": {
+                "basename": "questionnaire.json",
+                "kind": "researcherJson",
+                "sha256": "bae507fa86bcd84917a60ddb0e08e6934b4c93de8d50a110c881a047a4ed0dc3"
+              },
+              "title": "Fictitious survey",
+              "version": 1
+            },
+            "questionnaireId": "custom-study-en",
+            "relativePath": "assets/questionnaires/custom-study-en/en/cda3b9ae65d8fd2526cbfc198735b7ae9286ec6796729ef85b1149d915260ad0.survey.json",
+            "sha256": "cda3b9ae65d8fd2526cbfc198735b7ae9286ec6796729ef85b1149d915260ad0"
+          },
+          {
+            "byteLength": 459,
+            "definitionSha256": "9ac9093477d22a8c8ae4d1f144bb19d4e210853cc56d1f3cfa2f3e84713443a2",
+            "format": "surveyjs",
+            "language": "de",
+            "metadata": {
+              "completionPolicy": "allVisibleQuestions",
+              "definitionSha256": "9ac9093477d22a8c8ae4d1f144bb19d4e210853cc56d1f3cfa2f3e84713443a2",
+              "engineVersion": "3.0.4",
+              "language": "de",
+              "questionnaireId": "custom-study-de",
+              "questionnaireVersion": "1",
+              "schema": "affect-research-surveyjs-definition",
+              "source": {
+                "basename": "questionnaire.json",
+                "kind": "researcherJson",
+                "sha256": "bae507fa86bcd84917a60ddb0e08e6934b4c93de8d50a110c881a047a4ed0dc3"
+              },
+              "title": "Fiktiver Fragebogen",
+              "version": 1
+            },
+            "questionnaireId": "custom-study-de",
+            "relativePath": "assets/questionnaires/custom-study-de/de/cda3b9ae65d8fd2526cbfc198735b7ae9286ec6796729ef85b1149d915260ad0.survey.json",
+            "sha256": "cda3b9ae65d8fd2526cbfc198735b7ae9286ec6796729ef85b1149d915260ad0"
+          },
+          {
+            "byteLength": 459,
+            "definitionSha256": "2db29a454b5b63e0cc5d781fea09d154ee866e524c1392d994fa1f5225cf67f5",
+            "format": "surveyjs",
+            "language": "en",
+            "metadata": {
+              "completionPolicy": "allVisibleQuestions",
+              "definitionSha256": "2db29a454b5b63e0cc5d781fea09d154ee866e524c1392d994fa1f5225cf67f5",
+              "engineVersion": "3.0.4",
+              "language": "en",
+              "questionnaireId": "demographics-en",
+              "questionnaireVersion": "1",
+              "schema": "affect-research-surveyjs-definition",
+              "source": {
+                "basename": "questionnaire.json",
+                "kind": "researcherJson",
+                "sha256": "bae507fa86bcd84917a60ddb0e08e6934b4c93de8d50a110c881a047a4ed0dc3"
+              },
+              "title": "Fictitious survey",
+              "version": 1
+            },
+            "questionnaireId": "demographics-en",
+            "relativePath": "assets/questionnaires/demographics-en/en/cda3b9ae65d8fd2526cbfc198735b7ae9286ec6796729ef85b1149d915260ad0.survey.json",
+            "sha256": "cda3b9ae65d8fd2526cbfc198735b7ae9286ec6796729ef85b1149d915260ad0"
+          },
+          {
+            "byteLength": 459,
+            "definitionSha256": "4511ba40519d7c92a9a822d5012a68aa38dbf2c7742b06ca00510ba0faf85dd9",
+            "format": "surveyjs",
+            "language": "de",
+            "metadata": {
+              "completionPolicy": "allVisibleQuestions",
+              "definitionSha256": "4511ba40519d7c92a9a822d5012a68aa38dbf2c7742b06ca00510ba0faf85dd9",
+              "engineVersion": "3.0.4",
+              "language": "de",
+              "questionnaireId": "demographics-de",
+              "questionnaireVersion": "1",
+              "schema": "affect-research-surveyjs-definition",
+              "source": {
+                "basename": "questionnaire.json",
+                "kind": "researcherJson",
+                "sha256": "bae507fa86bcd84917a60ddb0e08e6934b4c93de8d50a110c881a047a4ed0dc3"
+              },
+              "title": "Fiktiver Fragebogen",
+              "version": 1
+            },
+            "questionnaireId": "demographics-de",
+            "relativePath": "assets/questionnaires/demographics-de/de/cda3b9ae65d8fd2526cbfc198735b7ae9286ec6796729ef85b1149d915260ad0.survey.json",
+            "sha256": "cda3b9ae65d8fd2526cbfc198735b7ae9286ec6796729ef85b1149d915260ad0"
+          }
+        ],
+        "modules": [
+          {
+            "definitionSha256": "4511ba40519d7c92a9a822d5012a68aa38dbf2c7742b06ca00510ba0faf85dd9",
+            "moduleId": "form-de",
+            "placement": {
+              "blockId": null,
+              "kind": "beforeSession"
+            },
+            "questionnaireId": "demographics-de",
+            "schema": "affect-research-questionnaire-module",
+            "version": 2
+          },
+          {
+            "definitionSha256": "2db29a454b5b63e0cc5d781fea09d154ee866e524c1392d994fa1f5225cf67f5",
+            "moduleId": "form-en",
+            "placement": {
+              "blockId": null,
+              "kind": "beforeSession"
+            },
+            "questionnaireId": "demographics-en",
+            "schema": "affect-research-questionnaire-module",
+            "version": 2
+          },
+          {
+            "definitionSha256": "27e88661e22f9f59784276b9d3a7c3624084ff8cd42861161b32b4dd15b36ce7",
+            "moduleId": "en-0",
+            "placement": {
+              "blockId": null,
+              "kind": "beforeSession"
+            },
+            "questionnaireId": "custom-study-en",
+            "schema": "affect-research-questionnaire-module",
+            "version": 2
+          },
+          {
+            "definitionSha256": "27e88661e22f9f59784276b9d3a7c3624084ff8cd42861161b32b4dd15b36ce7",
+            "moduleId": "en-1",
+            "placement": {
+              "blockId": null,
+              "kind": "afterSession"
+            },
+            "questionnaireId": "custom-study-en",
+            "schema": "affect-research-questionnaire-module",
+            "version": 2
+          },
+          {
+            "definitionSha256": "9ac9093477d22a8c8ae4d1f144bb19d4e210853cc56d1f3cfa2f3e84713443a2",
+            "moduleId": "de-0",
+            "placement": {
+              "blockId": null,
+              "kind": "beforeSession"
+            },
+            "questionnaireId": "custom-study-de",
+            "schema": "affect-research-questionnaire-module",
+            "version": 2
+          },
+          {
+            "definitionSha256": "9ac9093477d22a8c8ae4d1f144bb19d4e210853cc56d1f3cfa2f3e84713443a2",
+            "moduleId": "de-1",
+            "placement": {
+              "blockId": null,
+              "kind": "afterSession"
+            },
+            "questionnaireId": "custom-study-de",
+            "schema": "affect-research-questionnaire-module",
+            "version": 2
+          }
+        ]
+      },
+      "schema": "affect-research-questionnaire-recipe-contribution",
+      "version": 4
+    },
+    "P3": {
+      "allocation": {
+        "kind": "runnerAssigned"
+      },
+      "integritySha256": "ccf08f6b365a8f544441292d973827e354c5079ee0905b26a306417634cb5c64",
+      "isiDefinitions": [
+        {
+          "durationMs": 0,
+          "isiId": "ISI1"
+        },
+        {
+          "durationMs": 500,
+          "isiId": "ISI2"
+        },
+        {
+          "durationMs": 500,
+          "isiId": "ISI3"
+        },
+        {
+          "durationMs": 1500,
+          "isiId": "ISI4"
+        },
+        {
+          "durationMs": 73,
+          "isiId": "ISI5"
+        }
+      ],
+      "librarySha256": "b7f66664656a7b3a279d5e45f2c60a74c85c97931cdc0e80f4222f7d96012a53",
+      "markerContract": {
+        "clock": "runner-observed-monotonic-v1",
+        "identity": "recipe-run-attempt-variant-entry-execution-v1",
+        "onset": "observed-media-lifecycle-not-qualified-visible-onset-v1",
+        "reconstruction": "embedded-codebook-paired-boundaries-no-gap-repair-v1",
+        "schema": "affect-research-planned-markers",
+        "sequence": "strictly-increasing-per-run-v1",
+        "sourceIdentity": "video-location-content-pair-sha256-v1",
+        "version": 2,
+        "vocabulary": [
+          "sessionStart",
+          "videoStart",
+          "videoEnd",
+          "isiStart",
+          "isiEnd",
+          "formStart",
+          "formEnd",
+          "pause",
+          "resume",
+          "interruption",
+          "restart",
+          "complete",
+          "partial"
+        ]
+      },
+      "schema": "affect-research-variant-design",
+      "variants": [
+        {
+          "entries": [
+            {
+              "entryId": "variant-3-entry-11",
+              "kind": "isi",
+              "referenceId": "ISI1"
+            },
+            {
+              "entryId": "variant-3-entry-13",
+              "kind": "isi",
+              "referenceId": "ISI2"
+            },
+            {
+              "assetId": "asset-a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+              "entryId": "variant-3-entry-15",
+              "kind": "video",
+              "referenceId": "session%5Fa_clip.mp4"
+            },
+            {
+              "assetId": "asset-a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+              "entryId": "variant-3-entry-17",
+              "kind": "video",
+              "referenceId": "session%5Fa_clip.mp4"
+            },
+            {
+              "entryId": "variant-3-entry-19",
+              "kind": "isi",
+              "referenceId": "ISI3"
+            },
+            {
+              "assetId": "asset-30fcb848f5a57676b5e921a404665a5f980ca2f8941ff3a2ba6857a8d495d36f",
+              "entryId": "variant-3-entry-21",
+              "kind": "video",
+              "referenceId": "session2_portrait.mp4"
+            },
+            {
+              "entryId": "variant-3-entry-23",
+              "kind": "isi",
+              "referenceId": "ISI4"
+            },
+            {
+              "entryId": "variant-3-entry-25",
+              "kind": "isi",
+              "referenceId": "ISI1"
+            }
+          ],
+          "title": "Repeated and interval edges",
+          "variantId": "variant-3",
+          "versionSha256": "c0f1f9721c258d37523460f3e3ca2cf09110fd3b1e1c68d89e6cf048d1526130"
+        },
+        {
+          "entries": [
+            {
+              "assetId": "asset-30fcb848f5a57676b5e921a404665a5f980ca2f8941ff3a2ba6857a8d495d36f",
+              "entryId": "variant-1-entry-11",
+              "kind": "video",
+              "referenceId": "session2_portrait.mp4"
+            },
+            {
+              "entryId": "variant-1-entry-13",
+              "kind": "isi",
+              "referenceId": "ISI4"
+            },
+            {
+              "assetId": "asset-a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+              "entryId": "variant-1-entry-15",
+              "kind": "video",
+              "referenceId": "session%5Fa_clip.mp4"
+            },
+            {
+              "entryId": "variant-1-entry-17",
+              "kind": "isi",
+              "referenceId": "ISI2"
+            }
+          ],
+          "title": "Reverse and terminal interval",
+          "variantId": "variant-1",
+          "versionSha256": "1c7b756224e91d210efc799db58c2354e71a688be287ab3b2e0e5783329cda46"
+        },
+        {
+          "entries": [
+            {
+              "assetId": "asset-a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+              "entryId": "variant-2-entry-11",
+              "kind": "video",
+              "referenceId": "session%5Fa_clip.mp4"
+            },
+            {
+              "assetId": "asset-a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+              "entryId": "variant-2-entry-13",
+              "kind": "video",
+              "referenceId": "session-a_clip.mp4"
+            },
+            {
+              "assetId": "asset-a7bae3cd0c0db895d28012aecb221788d6962462a5044b68dad8c50ee67da85d",
+              "entryId": "variant-2-entry-15",
+              "kind": "video",
+              "referenceId": "session%5Fa_clip.mp4"
+            }
+          ],
+          "title": "Adjacent videos",
+          "variantId": "variant-2",
+          "versionSha256": "dc78f644a5e0986680a04eeb65d489f5f13d50b84145f6dfdfff70f23a647850"
+        }
+      ],
+      "version": 2
+    },
+    "P4": {
+      "calibration": {
+        "activeHeightMm": 270,
+        "activeWidthMm": 480,
+        "mapping": "full-viewport"
+      },
+      "coordinateSystem": "viewport-right-down",
+      "feedback": {
+        "minimumGap": 1,
+        "offset": {
+          "x": 0,
+          "y": 90
+        },
+        "origin": "design-centre",
+        "overlayViewportSide": 4
+      },
+      "fit": "contain",
+      "reference": {
+        "box": {
+          "height": 45,
+          "width": 60
+        },
+        "centre": {
+          "x": 50,
+          "y": 30
+        },
+        "source": {
+          "assetId": "asset-30fcb848f5a57676b5e921a404665a5f980ca2f8941ff3a2ba6857a8d495d36f",
+          "displayHeightPx": 1920,
+          "displayWidthPx": 1080,
+          "policy": "largest-oriented-area"
+        }
+      },
+      "schema": "affect-research-desktop-layout-contribution",
+      "target": "desktop-screen",
+      "units": "relative",
+      "version": 1,
+      "viewport": {
+        "compatibility": "exact",
+        "heightCssPx": 1080,
+        "widthCssPx": 1920
+      }
+    },
+    "P5": {
+      "fixedMappingValues": {
+        "edgeSmoothness": 0.3,
+        "oscillationFrequency": 1,
+        "projectionAmplitude": 0.7,
+        "pulseSynchrony": 0.2,
+        "saturation": 0.4,
+        "waveSizeVariation": 0.5
+      },
+      "gridColor": "#edfafa",
+      "input": {
+        "axes": null,
+        "directions": {
+          "down": {
+            "code": "ArrowDown",
+            "kind": "keyboard"
+          },
+          "left": {
+            "code": "ArrowLeft",
+            "kind": "keyboard"
+          },
+          "right": {
+            "code": "ArrowRight",
+            "kind": "keyboard"
+          },
+          "up": {
+            "code": "ArrowUp",
+            "kind": "keyboard"
+          }
+        },
+        "kind": "digital",
+        "preset": "arrowKeys",
+        "schema": "affect-research-input-binding",
+        "stepSize": 0.1,
+        "version": 1
+      },
+      "mappingEnabled": {
+        "color": false,
+        "edgeSmoothness": false,
+        "oscillationFrequency": true,
+        "projectionAmplitude": false,
+        "pulseSynchrony": true,
+        "saturation": false,
+        "waveSizeVariation": true
+      },
+      "mappings": {
+        "edgeSmoothness": {
+          "drivenBy": "x-axis",
+          "max": 1,
+          "min": 0,
+          "reverse": false
+        },
+        "oscillationFrequency": {
+          "drivenBy": "y-axis",
+          "max": 2.5,
+          "min": 0.5,
+          "reverse": false
+        },
+        "projectionAmplitude": {
+          "drivenBy": "y-axis",
+          "max": 0.4,
+          "min": 0.2,
+          "reverse": false
+        },
+        "pulseSynchrony": {
+          "drivenBy": "x-axis",
+          "max": 1,
+          "min": 0.2,
+          "reverse": false
+        },
+        "saturation": {
+          "drivenBy": "radius",
+          "max": 1,
+          "min": 0,
+          "reverse": false
+        },
+        "waveSizeVariation": {
+          "drivenBy": "x-axis",
+          "max": 0.8,
+          "min": 0,
+          "reverse": true
+        }
+      },
+      "presentation": {
+        "colorAnchors": "corners",
+        "halo": {
+          "gradient": false,
+          "steepness": 2.5,
+          "widthPercent": 275.5
+        },
+        "labels": {
+          "axes": {
+            "down": "Low arousal",
+            "left": "Negative valence",
+            "right": "Positive valence",
+            "up": "Alert / wach"
+          },
+          "corners": {
+            "down": "Lower right",
+            "left": "Calm corner",
+            "right": "Upper right",
+            "up": "Upper left"
+          }
+        },
+        "renderer": "grid"
+      },
+      "response": {
+        "fullSpanDurationMs": 4250,
+        "grid": {
+          "columns": 31,
+          "rows": 15
+        },
+        "holdRule": "repeatWhileHeld",
+        "mode": "stepwise",
+        "repeatDelayMs": 900
+      },
+      "schema": "affect-research-feedback",
+      "version": 4,
+      "visual": {
+        "colors": {
+          "cursor": "#ffffff",
+          "down": "#2f80ed",
+          "halo": "#93c5fd",
+          "idle": "#9ca3af",
+          "left": "#eb5757",
+          "outline": "#f8fafc",
+          "right": "#27ae60",
+          "up": "#f2c94c"
+        },
+        "flubber": {
+          "outlineThickness": 2,
+          "showHalo": true,
+          "showOutline": true
+        },
+        "flubberEnabled": true,
+        "grid": {
+          "cursorSize": 14,
+          "lineThickness": 1,
+          "outlineThickness": 2,
+          "showOutline": true
+        },
+        "gridEnabled": true,
+        "hideFeedback": false,
+        "lockPosition": false,
+        "overlayPosition": {
+          "x": 0.72,
+          "y": 0.5
+        },
+        "sizePercent": 32,
+        "transparency": 0.05
+      }
+    },
+    "P6": {
+      "status": "excluded"
+    }
+  },
+  "version": 6
+}
