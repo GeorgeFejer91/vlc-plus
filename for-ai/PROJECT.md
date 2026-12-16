@@ -21,8 +21,8 @@ Recorder controller and the shared hotkey list, with no sibling checkout.
 Ledger owns every experiment setting. Apply the [two-runner gate](VERIFICATION.md#two-runner-gate)
 to every change affecting a saved study. The JSON must drive actual playback,
 feedback, input and acquisition in both runners. A successful import in one
-runner cannot close the goal. The goal stays **open** through qualification of
-both runtimes. See [Planner integration](PLANNER-INTEGRATION.md).
+runner cannot close the goal. Keep each change open until both runtimes
+pass the gate. See [Planner integration](PLANNER-INTEGRATION.md).
 
 ### Active checklist · Ledger playback
 
@@ -40,22 +40,85 @@ both runtimes. See [Planner integration](PLANNER-INTEGRATION.md).
   Twenty recipe checks, three playback adapter checks and three LibVLC
   tests passed, including a hidden video window, replay, pause/resume and
   malformed media. The separate standalone bridge release build passed.
-- [ ] Recheck the existing standalone 480 Hz bridge on an idle host. Under
-  concurrent builds its loopback gate failed, first on latency and then on
-  rate (440 Hz in the final check). This does not measure study sampling.
+- [x] Idle standalone bridge loopback passed at 479.95 Hz with 30.01 Hz CSV
+  and p95 latency of 3.04 ms. Concurrent builds previously caused latency
+  and rate failures down to 440 Hz. This check is separate from study sampling.
 - [x] Removed the neutral Base color override in the Ledger mode patch
   at `7cf5bcd` on `codex/ledger-vlc-playback`. All 277 prepared Runner
   tests and the frontend build passed. The native probe and both readers
   agreed on six plans for Ledger master `5f0e08893ff0`. Chrome painted
   RGB (128, 64, 64) on the interval and during a hidden LibVLC decode
   with a test adapter. Ledger holds the nonrecording evidence under
-  `.for-ai-local/flubber-origin/`. No installation or push.
-- [ ] Qualify the same project in both desktop applications. Observe input,
-  layout, feedback, questionnaires, repeated clips, timing, CSV and independent
-  LSL/XDF capture. Check the packaged Windows menu and installed launch.
-  Until then, keep playback correspondence **PARTIAL**. The VLC+ source work
-  is local on `codex/ledger-vlc-playback` at source checkpoint `276bc96`,
-  unpublished.
+  `.for-ai-local/flubber-origin/`. This earlier check preceded installation.
+- [x] VERIFIED for the three synthetic studies below. The packaged Qt menu
+  and Windows file picker opened each unchanged Ledger export. Tests observed
+  input, video dimensions, feedback, three questionnaires, repeated clips,
+  pause and resume, five intervals, sampling, CSV, TSV and independent LSL/XDF.
+  Physical input and scientific timing remain outside this verification.
+
+## Windows prerelease · 2026-12-16
+
+- [x] [Source checks](https://github.com/GeorgeFejer91/vlc-plus/actions/runs/49822200548)
+  and [installer](https://github.com/GeorgeFejer91/vlc-plus/actions/runs/49822189218)
+  match `d58144cbb458957602ac33ef2b5a9592b8dddfa6`. Standalone
+  [v0.3.6-experimental.1](https://github.com/GeorgeFejer91/vlc-plus/releases/tag/v0.3.6-experimental.1)
+  has installer SHA-256 `9f26a3615b145fd55b1530cc153a6d8bb9900c4d87ec66bf8de65276789c433e`.
+  The installed check verified 707 files before and after the probe,
+  decoded 204 frames, measured 479.07 Hz on the separate nominal
+  480 Hz outlet and closed in 126 ms. This was an offscreen software test.
+- [x] The installed desktop tests used the Qt command and native file picker.
+  Before input on the first clip, 649 sampled pixels matched the authored
+  neutral Flubber fill. The Ledger policy requested 137 Hz.
+
+| Feedback | Saved samples | Observed Hz | Missed slots |
+| --- | ---: | ---: | ---: |
+| Grid | 3,422 | 137.00 | 0 |
+| Flubber | 3,482 | 136.80 | 5 |
+| Responsive Face | 3,493 | 136.96 | 1 |
+
+[Experiment Runner](https://github.com/GeorgeFejer91/experiment-runner/actions/runs/49824177165)
+at `5035314` and [VLC+](https://github.com/GeorgeFejer91/vlc-plus/actions/runs/49828334106)
+at `d58144c` executed the same exports from Ledger `3593834`.
+For each renderer, both installed builds used the same recipe digest,
+plan identity and 11 ordered steps. Independent receivers observed LSL state
+and markers. Native, CSV, TSV and XDF sample counts agreed within each
+session. Timing and sample counts vary by host. The
+[Runner](https://github.com/GeorgeFejer91/experiment-runner/actions/runs/49824177321)
+and [VLC+](https://github.com/GeorgeFejer91/vlc-plus/actions/runs/49827203247)
+refusal checks covered an unknown requirement and missing or altered media.
+An unknown policy key currently produces a generic manifest error.
+
+These [synthetic studies](https://github.com/GeorgeFejer91/experiment-runner/tree/61c59cbd2d151eea81bda7e1705319bb94c5e5b9/qa)
+used the same asset tree, language path `both → en`, first participant
+and `variant-3`. Both runners showed the mapped Flubber fill
+at neutral input, RGB (115, 192, 123) within two levels per channel.
+Recheck every new or changed setting in both runners.
+
+| Feedback | Ledger JSON SHA-256 |
+| --- | --- |
+| Grid | `c7c351c600097a937fddacf2e121455c15a45cfc53e89a4e0319f807a03becca` |
+| Flubber | `b2a335816694fbe95b1310f7a5b18eed16b7b6dfeddecef25876d7510d68d5b5` |
+| Responsive Face | `680c085e922ff8bfb02c8096003464d319cac30d128984bfc92910a4878b7c3c` |
+
+A [fourth export](https://github.com/GeorgeFejer91/experiment-runner/blob/71405af280611638444d4a651ca8bc2e84b41420/qa/flubber.json)
+with SHA-256 `a884aa98b2da39aea25d41af9ce54d0779b12e4e05f17bb238472f21c473e30b`
+disabled both color and saturation mapping. Fresh installs from the public
+downloads verified the fixed values in all 3,190 [Runner samples](https://github.com/GeorgeFejer91/experiment-runner/actions/runs/49831127189)
+and 3,467 [VLC+ samples](https://github.com/GeorgeFejer91/vlc-plus/actions/runs/49831157543).
+Both displayed RGB (0, 64, 175) within two levels per channel with saturation
+1. The checks compared each installer and installed binary with the release
+receipts and confirmed the same 11 steps and plan identity in both sessions.
+
+The 1024×768 screen checks found the same video origin in both runners.
+Grid and Responsive Face matched in size. With the larger Flubber viewport,
+the visible landscape region was 291×164 in Runner and 291×163 in VLC+.
+Portrait measured 291×517 and 290×517 respectively. The one-pixel difference
+is consistent with rounding the fitted short sides of 163.6875 and 290.8125.
+Pixel-exact equivalence remains unverified.
+
+The checks used generated videos and injected input on disposable Windows
+hosts. Physical input, display onset and sustained research timing remain
+unqualified. XR and resumption of incomplete master attempts are unsupported.
 
 ## Goal: keyboard feedback and LSL responsiveness
 

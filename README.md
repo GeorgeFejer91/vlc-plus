@@ -13,7 +13,7 @@ hotkey list and [remote LSL controller](https://georgefejer91.github.io/vlc-plus
 
 The player was extracted from Affect Research commit
 `16106a70b57136c7243e85a5a05d83b0789bdd2c`. The standalone Windows
-installer is version 0.3.5 (experimental). This repository has its own source, build inputs and agent guidance.
+installer is version 0.3.6 (experimental). This repository has its own source, build inputs and agent guidance.
 Installer readiness and exact tested scope are recorded in
 [verification](for-ai/VERIFICATION.md). This is experimental software; no
 research qualification or physical display-onset guarantee is claimed.
@@ -23,7 +23,7 @@ research qualification or physical display-onset guarantee is claimed.
 Windows x64 installer choices:
 
 1. [VLC+ and Remote LSL Recorder together (0.3.5 / 0.1.10)](https://github.com/GeorgeFejer91/vlc-plus/releases/download/v0.3.5-experimental.1/01_VLCPlus_and_LSL_Recorder_Setup_0.3.5_x64.exe), with one desktop shortcut that opens both apps.
-2. [VLC+ only (0.3.5)](https://github.com/GeorgeFejer91/vlc-plus/releases/download/v0.3.5-experimental.1/02_VLCPlus_0.3.5_Setup_x64.exe).
+2. [VLC+ with Ledger playback (0.3.6)](https://github.com/GeorgeFejer91/vlc-plus/releases/download/v0.3.6-experimental.1/VLC_Plus_Setup_0.3.6_x64.exe).
 3. [Remote LSL Recorder only (0.1.10)](https://github.com/GeorgeFejer91/vlc-plus/releases/download/v0.3.5-experimental.1/03_Remote_LSL_Recorder_0.1.10_Setup_x64.exe).
 
 Stop/save recordings and close both apps before installing or updating. Run
@@ -99,7 +99,7 @@ Choose the participant, language and saved variant, then complete the configured
 input test. The experiment window uses the saved study settings and plays
 the selected videos through VLC. No extra feedback preset is required.
 
-The published 0.3.5 installer predates experiment mode. For the source build,
+Use the standalone 0.3.6 installer for Ledger. The older joint installer predates experiment mode. For the source build,
 see [build and compatibility notes](docs/experiment-formats.md). Desktop
 playback cannot substitute for XR. Resuming a partial attempt is unavailable.
 Use **Flubber → Settings** for ordinary player snapshots and appearance files.
