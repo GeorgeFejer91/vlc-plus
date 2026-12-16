@@ -47,10 +47,22 @@ try{
     Start-Sleep -Milliseconds 420
     $menu=[Windows.Automation.AutomationElement]::FromHandle([VlcMenu]::GetForegroundWindow())
     $menu.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)|Select-Object -First 15|ForEach-Object {Write-Host 'Open menu' $_.Current.Name $_.Current.BoundingRectangle}
-    Send-MenuKey 36 $vlc.Id
-    Send-MenuKey 13 $vlc.Id
+    $entry=$menu.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition) | Where-Object {$_.Current.Name -match '^Open Ledger experiment'} | Select-Object -First 1
+    if(!$entry -or !$entry.Current.IsEnabled){throw 'Open Ledger experiment is missing or disabled'}
+    $box=$entry.Current.BoundingRectangle
+    if([VlcMenu]::GetForegroundWindow() -ne $vlc.MainWindowHandle -or $box.Width -le 0){throw 'Not on the Qt menu'}
+    [void][VlcMenu]::SetCursorPos([int]($box.Left+$box.Width/2),[int]($box.Top+$box.Height/2))
+    Start-Sleep -Milliseconds 250
+    [VlcMenu]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 100
+    [VlcMenu]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
     for($i=0;$i -lt 80 -and !$app;$i++){Start-Sleep -Milliseconds 180;$app=Get-Process vlc-experiment -ErrorAction SilentlyContinue}
-    if(!$app -or $app.Path -ne $Exe){throw 'Qt Flubber > Ledger did not launch the installed desktop runner'}
+    Write-Host "Qt launched process $($app.Id) $($app.Path)"
+    if(!$app -or $app.Path -ne $Exe){
+        $cur=[Windows.Automation.AutomationElement]::FromHandle([VlcMenu]::GetForegroundWindow())
+        Write-Host "After command $($cur.Current.Name) $($cur.Current.ClassName)"
+        $cur.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)|Select-Object -First 10|ForEach-Object {Write-Host 'After click' $_.Current.Name}
+        throw 'Qt Flubber > Ledger did not launch the installed desktop runner'}
     Write-Host "Verified Qt menu launch of $($app.Path)"
     $dlg=$null
     for($i=0;$i -lt 100 -and !$dlg;$i++){
