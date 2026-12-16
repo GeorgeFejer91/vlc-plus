@@ -101,7 +101,7 @@ def main():
             for block in desc.strip().split("\n\n"):
                 lines = block.splitlines()
                 fields[lines[0].strip("%")] = lines[1:]
-            base = fields.get("BASE", [owner.replace("mingw-w64-ucrt-x86_64-", "mingw-w64-")])[0]
+            base = fields.get("BASE", [owner.replace("mingw-w64-x86_64-", "mingw-w64-")])[0]
             version_file = version.split(":")[-1]
             key = (base, version_file)
             notices = []
@@ -135,7 +135,7 @@ def main():
                             raise
                 if archive is None:
                     raise ValueError(f"Matching source archive unavailable for {base} {version_file}")
-                environment = dict(os.environ, MSYSTEM="UCRT64", CHERE_INVOKING="1",
+                environment = dict(os.environ, MSYSTEM="MINGW64", CHERE_INVOKING="1",
                                    VLCPLUS_SOURCE=str(archive), VLCPLUS_SIGNATURE=str(archive) + ".sig")
                 # Match pacman-key's signature AND trust gates directly. Some MSYS2
                 # pacman-key releases require lock-never but omit it from --init.

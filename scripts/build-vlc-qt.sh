@@ -40,7 +40,7 @@ MAKE
 make -j"$jobs" -C modules libqt_plugin.la \
     am__append_4=../modules/module.rc.lo LIBS_qt=-lwinmm \
     CFLAGS='-std=gnu17 -g -O2 -Wno-error=incompatible-pointer-types' \
-    CXXFLAGS="-g -O2 -I/ucrt64/include/QtGui/$qt_version/QtGui -I/ucrt64/include/QtGui/$qt_version"
+    CXXFLAGS="-g -O2 -I/mingw64/include/QtGui/$qt_version/QtGui -I/mingw64/include/QtGui/$qt_version"
 make -j"$jobs" -C bin vlc.exe CFLAGS='-std=gnu17 -g -O2 -Wno-error=incompatible-pointer-types'
 strip --strip-unneeded modules/.libs/libqt_plugin.dll bin/.libs/vlc.exe
 pacman -Q > "$root/build/toolchain-packages.txt"
