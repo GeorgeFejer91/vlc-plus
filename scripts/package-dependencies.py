@@ -201,7 +201,8 @@ def main():
             "Rust crates are in rust-vendor/ with their Cargo checksums and original licenses.\n",
             encoding="utf-8")
         companion = out / "VLC_Plus_Source_0.3.6.zip"
-        with zipfile.ZipFile(companion, "w") as archive:
+        # Some vendored files use Unix epoch timestamps. Clamp only ZIP metadata.
+        with zipfile.ZipFile(companion, "w", strict_timestamps=False) as archive:
             for path in sorted(sources.rglob("*")):
                 if path.is_file():
                     compression = zipfile.ZIP_STORED if path.suffix in {".zip", ".gz", ".xz", ".zst"} else zipfile.ZIP_DEFLATED
