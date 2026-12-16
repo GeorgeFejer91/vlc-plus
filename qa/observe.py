@@ -26,25 +26,56 @@ while proc.poll() is None:
     time.sleep(0.04)
 print("Live sample counts", {k:len(v) for k,v in observed.items()})
 assert proc.returncode==0
+root=Path(Path('study-path.txt').read_text(encoding='utf-8'))
 digest=hashlib.sha256((root/"ledger.json").read_bytes()).hexdigest()
 samples=rows("master-samples.v*.jsonl")
 events=rows("master-events.v*.jsonl")
 inputs=rows("master-inputs.v2.jsonl")
 responses=rows("master-responses.v*.jsonl")
+print('Answer statuses',[x['status'] for x in responses])
+responses=[x for x in responses if x['status']=='submitted']
 kinds=[e["eventType"] for e in events]
-print("Events",kinds,"inputs",len(inputs),"answers",len(responses))
+print("Events",[x for x in kinds if x!="timingGap"],"inputs",len(inputs),"answers",len(responses))
 assert kinds.count("videoStart")==3 and kinds.count("videoEnd")==3
-assert len(responses)>=3 and len(inputs)>=6
+plan=json.loads(one("master-plan.v6.json").read_text())
+result=json.loads(one("master-result.v6.json").read_text())
+recipe=json.loads((root/"ledger.json").read_text())
+selected=plan['selected']
+assert plan['selector']==dict(languageId='en',languageSelectionPath=['both','en'],presentationTarget='desktop-screen',variantId='variant-3')
+assert selected['layout']['profile']==recipe['segments']['P4'] and selected['layout']['issues']==[]
+assert selected['feedback']==recipe['segments']['P5'] and selected['policy']==recipe['policy']
+for asset in selected['assets']:
+    assert hashlib.sha256((root/asset['packageRelativePath']).read_bytes()).hexdigest()==asset['sha256']
+assert result['status']=='completed' and result['failureCode'] is None
+assert result['completedStepCount']==len(plan['steps'])==11
+assert result['recipeSourceByteSha256']==digest==plan['recipeSourceByteSha256']
+assert [e['entryId'] for e in events if e['eventType'] in ('formStart','isiStart','videoStart')]==[s['entryId'] for s in plan['steps']]
+assert [e['entryId'] for e in events if e['eventType'] in ('formEnd','isiEnd','videoEnd')]==[s['entryId'] for s in plan['steps']]
+print('Playback input ids',sorted(set(i["entryId"] for i in inputs)))
+assert len(responses)==3 and len(inputs)>=6
+assert all(v['responses']['data']=={'details':False} and v['responses']['language']=='en' and v['status']=='submitted' for v in responses)
+assert all(e['planIdentitySha256']==plan['planIdentitySha256'] for e in events+samples+inputs+responses)
 assert all(x["recipeSourceByteSha256"]==digest and x["sampleRateHz"]==137 for x in samples)
 phases=sorted({x['phase'] for x in samples})
 elapsed=samples[-1]['observedElapsedMs']-samples[0]['observedElapsedMs']
 print("Actual aggregate over elapsed session (including pause)",(len(samples)-1)*1000/elapsed,phases)
 assert any(x["valence"]>0 for x in samples)
+assert all((x["edgeSmoothness"],x["projectionAmplitude"],x["saturation"])==(0.3,0.7,0.4) for x in samples)
+assert {"playing","questionnaire","interval"}.issubset(phases)
+assert {"pause","resume"}.issubset(kinds)
+print("Gaps",kinds.count("timingGap"))
 for suffix,sep in [('csv',','),('tsv','\t')]:
     with one("master-samples."+suffix).open(encoding="utf-8-sig",newline="") as f:
-        assert len(list(csv.DictReader(f,delimiter=sep)))==len(samples)
+        data=list(csv.DictReader(f,delimiter=sep))
+        assert len(data)==len(samples)
+        assert all(int(x['sequence'])==y['sequence'] and x['phase']==y['phase'] and float(x['valence'])==y['valence'] and x['recipeSourceByteSha256']==digest for x,y in zip(data,samples))
 recorded,_=pyxdf.load_xdf(str(one('*.xdf')),synchronize_clocks=False,dejitter_timestamps=False)
-receipt={'sha256':digest,'plan':samples[0]['planIdentitySha256'],'events':kinds,'phases':phases,'samples':len(samples),'inputEdges':len(inputs),'responses':len(responses),'xdf':{},'live':{k:len(v) for k,v in observed.items()}}
+renderer=selected['feedback']['presentation']['renderer']
+print('Renderer',renderer,flush=True)
+label={'flubber':'Classic Flubber','grid':'2D Grid','procedural-face':'Responsive Face'}[renderer]
+assert set(Path('renderer.txt').read_text().splitlines())=={label}
+assert {e['entryId'] for e in events if e['eventType']=='videoStart'}=={i['entryId'] for i in inputs}
+receipt={'renderer':renderer,'sha256':digest,'plan':samples[0]['planIdentitySha256'],'events':[k for k in kinds if k!='timingGap'],'timingGaps':kinds.count('timingGap'),'missedSlots':sum(x['missedSlotsBefore'] for x in samples),'observedHzIncludingPause':(len(samples)-1)*1000/elapsed,'steps':[s['entryId'] for s in plan['steps']],'selector':plan['selector'],'frames':Path('frames.txt').read_text().splitlines(),'installedBinary':hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest(),'phases':phases,'samples':len(samples),'inputEdges':len(inputs),'responses':len(responses),'xdf':{},'live':{k:len(v) for k,v in observed.items()}}
 for stream in recorded:
     name=stream['info']['name'][0]
     stamps=stream['time_stamps']
