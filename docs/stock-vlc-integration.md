@@ -7,8 +7,8 @@ checkout is required. The build uses the pinned source and runtime hashes in
 
 ## Windows build
 
-Use Windows x64, PowerShell 7, Python 3.12+, Git, MSVC Rust and MSYS2 MINGW64.
-The checked toolchain uses GCC 16.2.0 and Qt 5.15.19. In an MSYS2 MINGW64 shell,
+Use Windows x64, PowerShell 7, Python 3.12+, Git, MSVC Rust and MSYS2 UCRT64.
+The checked toolchain uses GCC 16.2.0 and Qt 5.15.19. In an MSYS2 UCRT64 shell,
 install the same packages listed in the
 [installer workflow](../.github/workflows/windows-installer.yml). Inno Setup 6
 is needed for installer output; the GitHub Windows runner provides it.

@@ -24,15 +24,15 @@ jobs:
       - uses: msys2/setup-msys2@ec48f7c5447b3140e2b088413ae3a55687bccb6e # v2
         id: msys
         with:
-          msystem: MINGW64
+          msystem: UCRT64
           update: true
           path-type: inherit
           install: >-
             make diffutils patch autoconf automake libtool gettext-devel pkgconf
-            mingw-w64-x86_64-gcc mingw-w64-x86_64-qt5-base
-            mingw-w64-x86_64-qt5-svg mingw-w64-x86_64-qt5-tools
-            mingw-w64-x86_64-qt5-winextras mingw-w64-x86_64-pkgconf
-            mingw-w64-x86_64-libgcrypt mingw-w64-x86_64-gettext-tools
+            mingw-w64-ucrt-x86_64-gcc mingw-w64-ucrt-x86_64-qt5-base
+            mingw-w64-ucrt-x86_64-qt5-svg mingw-w64-ucrt-x86_64-qt5-tools
+            mingw-w64-ucrt-x86_64-qt5-winextras mingw-w64-ucrt-x86_64-pkgconf
+            mingw-w64-ucrt-x86_64-libgcrypt mingw-w64-ucrt-x86_64-gettext-tools
       - name: Build and package
         shell: pwsh
         run: ./build-windows.ps1 -MsysRoot '${{ steps.msys.outputs.msys2-location }}' -Jobs 2

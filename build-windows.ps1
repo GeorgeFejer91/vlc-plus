@@ -11,7 +11,7 @@ $root = $PSScriptRoot
 if (-not $MsysRoot) { $MsysRoot = Join-Path $root 'build\toolchain\msys64' }
 $MsysRoot = (Resolve-Path -LiteralPath $MsysRoot).Path
 $bash = Join-Path $MsysRoot 'usr\bin\bash.exe'
-$mingw = Join-Path $MsysRoot 'mingw64\bin'
+$mingw = Join-Path $MsysRoot 'ucrt64\bin'
 foreach ($tool in @($bash, (Join-Path $mingw 'g++.exe'), (Join-Path $mingw 'qmake-qt5.exe'))) {
     if (-not (Test-Path -LiteralPath $tool -PathType Leaf)) { throw "Build tool missing: $tool" }
 }
@@ -33,7 +33,7 @@ $previousInvoking = $env:CHERE_INVOKING
 $previousPathType = $env:MSYS2_PATH_TYPE
 try {
     $env:PATH = "$mingw;$env:USERPROFILE\.cargo\bin;$previousPath"
-    $env:MSYSTEM = 'MINGW64'
+    $env:MSYSTEM = 'UCRT64'
     $env:CHERE_INVOKING = '1'
     $env:MSYS2_PATH_TYPE = 'inherit'
     $env:VLCPLUS_ROOT = $root
