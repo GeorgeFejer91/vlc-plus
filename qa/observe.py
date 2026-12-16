@@ -60,7 +60,10 @@ phases=sorted({x['phase'] for x in samples})
 elapsed=samples[-1]['observedElapsedMs']-samples[0]['observedElapsedMs']
 print("Actual aggregate over elapsed session (including pause)",(len(samples)-1)*1000/elapsed,phases)
 assert any(x["valence"]>0 for x in samples)
-assert all((x["edgeSmoothness"],x["projectionAmplitude"],x["saturation"])==(0.3,0.7,0.4) for x in samples)
+feedback=recipe['segments']['P5']
+expected={key:value for key,value in feedback['fixedMappingValues'].items() if not feedback['mappingEnabled'][key]}
+assert expected=={'edgeSmoothness':0.3, 'projectionAmplitude':0.7, 'saturation':1}
+assert all(x[key]==value for x in samples for key,value in expected.items())
 assert {"playing","questionnaire","interval"}.issubset(phases)
 assert {"pause","resume"}.issubset(kinds)
 print("Gaps",kinds.count("timingGap"))
