@@ -12,6 +12,8 @@ public class VlcMenu {
  [DllImport("user32.dll")] public static extern IntPtr GetForegroundWindow();
  [DllImport("user32.dll")] public static extern bool SetForegroundWindow(IntPtr h);
  [DllImport("user32.dll")] public static extern uint GetWindowThreadProcessId(IntPtr h,out uint pid);
+ [DllImport("user32.dll")] public static extern bool SetCursorPos(int x,int y);
+ [DllImport("user32.dll")] public static extern void mouse_event(uint flags,uint x,uint y,uint button,UIntPtr extra);
  [DllImport("user32.dll")] public static extern void keybd_event(byte key,byte scan,uint flags,UIntPtr extra);
 }
 '@
@@ -31,10 +33,22 @@ try{
     Write-Host "Qt title $($vlc.MainWindowTitle)"
     [void][VlcMenu]::SetForegroundWindow($vlc.MainWindowHandle)
     Start-Sleep -Milliseconds 350
-    [VlcMenu]::keybd_event(18,0,0,[UIntPtr]::Zero)
-    try{Send-MenuKey 70 $vlc.Id}finally{[VlcMenu]::keybd_event(18,0,2,[UIntPtr]::Zero)}
-    Start-Sleep -Milliseconds 400
-    Send-MenuKey 76 $vlc.Id
+    $main=[Windows.Automation.AutomationElement]::FromHandle($vlc.MainWindowHandle)
+    $all=$main.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)
+    $all|Select-Object -First 28|ForEach-Object { Write-Host $_.Current.Name $_.Current.ControlType.ProgrammaticName $_.Current.BoundingRectangle }
+    $item=$all|Where-Object {$_.Current.Name -match '^&?Flubber$' -and $_.Current.BoundingRectangle.Width -gt 0}|Select-Object -First 1
+    if(!$item){throw 'Flubber menu is not accessible'}
+    $box=$item.Current.BoundingRectangle
+    if([VlcMenu]::GetForegroundWindow() -ne $vlc.MainWindowHandle){throw 'Qt window not active'}
+    [void][VlcMenu]::SetCursorPos([int]($box.Left+$box.Width/2),[int]($box.Top+$box.Height/2))
+    Start-Sleep -Milliseconds 180
+    [VlcMenu]::mouse_event(2,0,0,0,[UIntPtr]::Zero)
+    [VlcMenu]::mouse_event(4,0,0,0,[UIntPtr]::Zero)
+    Start-Sleep -Milliseconds 420
+    $menu=[Windows.Automation.AutomationElement]::FromHandle([VlcMenu]::GetForegroundWindow())
+    $menu.FindAll([Windows.Automation.TreeScope]::Descendants,[Windows.Automation.Condition]::TrueCondition)|Select-Object -First 15|ForEach-Object {Write-Host 'Open menu' $_.Current.Name $_.Current.BoundingRectangle}
+    Send-MenuKey 36 $vlc.Id
+    Send-MenuKey 13 $vlc.Id
     for($i=0;$i -lt 80 -and !$app;$i++){Start-Sleep -Milliseconds 180;$app=Get-Process vlc-experiment -ErrorAction SilentlyContinue}
     if(!$app -or $app.Path -ne $Exe){throw 'Qt Flubber > Ledger did not launch the installed desktop runner'}
     Write-Host "Verified Qt menu launch of $($app.Path)"
