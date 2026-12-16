@@ -186,10 +186,23 @@ fn main() -> Result<()> {
     socket.set_read_timeout(Some(Duration::from_millis(1)))?;
     let timeout = Duration::from_secs(8);
     let source = format!("vlc-flubber-{}", player.0.id());
-    let affect_info =
-        labstream::resolve_first(&Query::source_id(&format!("{source}-affect")), timeout)?
-            .ok_or("installed player did not publish its affect outlet")?
-            .fetch(timeout)?;
+    // The remote control port opens before Qt finishes its first-run setup.
+    // Wait for this player's exact outlet and report an early exit separately.
+    let deadline = Instant::now() + Duration::from_secs(30);
+    let query = Query::source_id(&format!("{source}-affect"));
+    let affect_info = loop {
+        if let Some(info) = labstream::resolve_first(&query, Duration::from_secs(2))? {
+            break info.fetch(timeout)?;
+        }
+        if let Some(status) = player.0.try_wait()? {
+            return Err(format!("player exited before opening its affect outlet: {status}").into());
+        }
+        if Instant::now() >= deadline {
+            return Err(
+                "installed player did not publish its affect outlet within 30 seconds".into(),
+            );
+        }
+    };
     let marker_info =
         labstream::resolve_first(&Query::source_id(&format!("{source}-markers")), timeout)?
             .ok_or("installed player did not publish its marker outlet")?

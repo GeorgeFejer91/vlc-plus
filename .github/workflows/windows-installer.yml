@@ -34,8 +34,9 @@ jobs:
             mingw-w64-ucrt-x86_64-qt5-winextras mingw-w64-ucrt-x86_64-pkgconf
             mingw-w64-ucrt-x86_64-libgcrypt mingw-w64-ucrt-x86_64-gettext-tools
       - name: Build and package
+        id: package
         shell: pwsh
-        run: ./build-windows.ps1 -MsysRoot '${{ steps.msys.outputs.msys2-location }}' -Jobs 2
+        run: ./build-windows.ps1 -MsysRoot '${{ steps.msys.outputs.msys2-location }}' -Jobs 4
       - name: Fresh installed-player check
         shell: pwsh
         run: ./scripts/test-installer.ps1 -InstallerPath build/stock-vlc-package/out/VLC_Plus_Setup_0.3.6_x64.exe
@@ -56,9 +57,11 @@ jobs:
             build/validation/**/install.log
           if-no-files-found: ignore
       - name: Installer and provenance
+        if: always() && steps.package.outcome == 'success'
         uses: actions/upload-artifact@ea165f8d65b6e75b540449e92b4886f43607fa02 # v4
         with:
           name: vlc-plus-windows-x64
+          compression-level: 0
           path: |
             build/stock-vlc-package/out/*.exe
             build/stock-vlc-package/out/*.zip
