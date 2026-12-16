@@ -1,7 +1,7 @@
-name: Installed synthetic Ledger session
+name: Verify fixed saturation from the published installer
 on:
   push:
-    branches: [codex/ledger-reality]
+    branches: [codex/ledger-reality-fixed]
     paths:
       - qa/**
 permissions:
@@ -12,7 +12,7 @@ jobs:
     strategy:
       fail-fast: false
       matrix:
-        renderer: [grid, flubber, procedural-face]
+        renderer: [flubber]
     env:
       RENDERER: ${{ matrix.renderer }}
     runs-on: windows-2025
@@ -27,7 +27,7 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          gh run download 49822189218 --name vlc-plus-windows-x64 --dir bundle
+          gh release download v0.3.6-experimental.1 --pattern VLC_Plus_Setup_0.3.6_x64.exe --dir bundle
           if ($LASTEXITCODE) {throw 'No tested installer'}
           python -m pip install pyxdf==1.18.0 pylsl==1.20.1
       - name: Real input, observed playback, session outputs and independent LSL and XDF checks
@@ -38,7 +38,7 @@ jobs:
           $setup=$setups[0].FullName
           $exe=Join-Path $env:LOCALAPPDATA 'Programs/VLCPlus/vlc-experiment.exe'
           if (Test-Path $exe) {throw 'Must be a fresh image'}
-          Get-FileHash $setup | Format-List
+          if ((Get-FileHash $setup).Hash -ne '9f26a3615b145fd55b1530cc153a6d8bb9900c4d87ec66bf8de65276789c433e'){throw 'Public download hash mismatch'}
           $p=Start-Process $setup '/VERYSILENT /SUPPRESSMSGBOXES /NORESTART /CURRENTUSER /NOICONS /TASKS=' -WindowStyle Hidden -Wait -PassThru
           if($p.ExitCode -or !(Test-Path $exe)){throw 'Installer failed'}
           python -u qa/observe.py $exe

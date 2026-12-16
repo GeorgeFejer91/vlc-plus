@@ -10,7 +10,7 @@ const root=dirname(exe), folder=join(process.env.RUNNER_TEMP,'workspace'), file=
 await cp(resolve('qa/study'),folder,{recursive:true});
 const renderer=process.env.RENDERER || 'grid';
 const digests={grid:'c7c351c600097a937fddacf2e121455c15a45cfc53e89a4e0319f807a03becca',
-  flubber:'b2a335816694fbe95b1310f7a5b18eed16b7b6dfeddecef25876d7510d68d5b5',
+  flubber:'a884aa98b2da39aea25d41af9ce54d0779b12e4e05f17bb238472f21c473e30b',
   'procedural-face':'680c085e922ff8bfb02c8096003464d319cac30d128984bfc92910a4878b7c3c'};
 assert.ok(Object.hasOwn(digests,renderer));
 if(renderer!=='grid') await cp(resolve('qa',renderer+'.json'),file);

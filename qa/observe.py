@@ -77,9 +77,10 @@ assert set(Path('renderer.txt').read_text().splitlines())=={label}
 assert {e['entryId'] for e in events if e['eventType']=='videoStart'}=={i['entryId'] for i in inputs}
 receipt={'renderer':renderer,'sha256':digest,'plan':samples[0]['planIdentitySha256'],'events':[k for k in kinds if k!='timingGap'],'timingGaps':kinds.count('timingGap'),'missedSlots':sum(x['missedSlotsBefore'] for x in samples),'observedHzIncludingPause':(len(samples)-1)*1000/elapsed,'steps':[s['entryId'] for s in plan['steps']],'selector':plan['selector'],'frames':Path('frames.txt').read_text().splitlines(),'installedBinary':hashlib.sha256(Path(sys.argv[1]).read_bytes()).hexdigest(),'phases':phases,'samples':len(samples),'inputEdges':len(inputs),'responses':len(responses),'xdf':{},'live':{k:len(v) for k,v in observed.items()}}
 if renderer=='flubber':
-    assert selected['feedback']['mappingEnabled']['color'] is True
-    assert selected['feedback']['fixedMappingValues']['saturation']==0.4
-    receipt['neutralFill']={'rgb':[115,192,123], 'tolerance':2,'matchingPixels':int(Path('neutral.txt').read_text())}
+    assert selected['feedback']['mappingEnabled']['color'] is False
+    assert selected['feedback']['mappingEnabled']['saturation'] is False
+    assert selected['feedback']['fixedMappingValues']['saturation']==1
+    receipt['neutralFill']={'rgb':[0,64,175], 'tolerance':2,'matchingPixels':int(Path('neutral.txt').read_text())}
     assert receipt['neutralFill']['matchingPixels']>=20
 for stream in recorded:
     name=stream['info']['name'][0]

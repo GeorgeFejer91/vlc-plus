@@ -1,27 +1,27 @@
 {
   "contentIntegrity": {
     "algorithmVersion": "planner-recipe-reproduction-v5",
-    "definitionSha256": "6c64a0ff90cdb24459a0f7608abfbbaddf6a9ff5c75605b0a0af628907757116",
-    "reproductionSha256": "7f804412884264243996e92aa2f8faea36090bb949e762a2272e0cf2e32b5c2e",
+    "definitionSha256": "7f45f351d714854c766f27d98d56c738be01e43f1a58a13fd11044ccb36f1ee1",
+    "reproductionSha256": "c9d58217009a380b55d3ac29dfd14a55f71c7d9a76d157c1e613d03dc3595976",
     "segmentSha256": {
       "P1": "d07c8189fff0dfe2fa2563e00e970e48d660ddcc831c1167219eb2bd979bf09f",
       "P2": "827ef5204e6663e5eec1553d8a36bef3aad41a72be70a19a2b3d42ea5d5f1e65",
       "P3": "e044673d0e41d3bb79e7caf09ff3fc80dc76899db0d22e9ea0e4b8b0f38458d6",
       "P4": "f1476765b85c51f3575bdc6221015eac38dc49868450133f88d17e74e650cd91",
-      "P5": "50694ac84da2730113e267898a598d61348837290fda40a90807b7f2bf544e01",
+      "P5": "0ef39c6a12fadb41994c883bc42e631b2a2cee4d1c7393132614c10f8e938197",
       "P6": "afa5cf3333096e5581b5f9cd6965784ebbf507f5a9bc3a06172fa86bd8eb6792"
     }
   },
   "integrity": {
     "algorithmVersion": "planner-questionnaire-assets-v2",
-    "definitionSha256": "cf382c9f39d54c6b06f5322f51d83113588c2becf11dde6e39346e688ceeb0c8",
-    "reproductionSha256": "7f804412884264243996e92aa2f8faea36090bb949e762a2272e0cf2e32b5c2e",
+    "definitionSha256": "da4b27b9206bb162852237a5240b69d7d1fdaa37880bc1953d720cf4f5d4d1b5",
+    "reproductionSha256": "c9d58217009a380b55d3ac29dfd14a55f71c7d9a76d157c1e613d03dc3595976",
     "segmentSha256": {
       "P1": "d07c8189fff0dfe2fa2563e00e970e48d660ddcc831c1167219eb2bd979bf09f",
       "P2": "7a44b18abf916a0e0b13f3e238f6d9903234fdacbba37311b60bd78517b22e8b",
       "P3": "e044673d0e41d3bb79e7caf09ff3fc80dc76899db0d22e9ea0e4b8b0f38458d6",
       "P4": "f1476765b85c51f3575bdc6221015eac38dc49868450133f88d17e74e650cd91",
-      "P5": "50694ac84da2730113e267898a598d61348837290fda40a90807b7f2bf544e01",
+      "P5": "0ef39c6a12fadb41994c883bc42e631b2a2cee4d1c7393132614c10f8e938197",
       "P6": "afa5cf3333096e5581b5f9cd6965784ebbf507f5a9bc3a06172fa86bd8eb6792"
     }
   },
@@ -693,7 +693,7 @@
         "oscillationFrequency": 1,
         "projectionAmplitude": 0.7,
         "pulseSynchrony": 0.2,
-        "saturation": 0.4,
+        "saturation": 1,
         "waveSizeVariation": 0.5
       },
       "gridColor": "#edfafa",
@@ -724,7 +724,7 @@
         "version": 1
       },
       "mappingEnabled": {
-        "color": true,
+        "color": false,
         "edgeSmoothness": false,
         "oscillationFrequency": true,
         "projectionAmplitude": false,

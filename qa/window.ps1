@@ -28,12 +28,12 @@ public class Pointer {
    IntPtr src=GetDC(IntPtr.Zero),dc=CreateCompatibleDC(src),bmp=CreateCompatibleBitmap(src,w,h),orig=SelectObject(dc,bmp);
    BitBlt(dc,0,0,w,h,src,0,0,0xCC0020);
    try {
-     // Four saved corner colors average to #30c040. At fixed saturation 0.4,
-     // the neutral fill rounds to RGB(115,192,123), quite distinct from the grey base.
+     // Mapping off uses the base #9ca3af hue and brightness at fixed saturation 1.
+     // The resulting blue RGB(0,64,175) is distinct from the red first video.
      int count=0;
      for(int y=h/2;y<h;y+=2)for(int x=w/2-110;x<w/2+110;x+=2){
         int c=GetPixel(dc,x,y);
-        if(Math.Abs((c&255)-115)<=2 && Math.Abs(((c>>8)&255)-192)<=2 && Math.Abs(((c>>16)&255)-123)<=2)count++;
+        if(Math.Abs(c&255)<=2 && Math.Abs(((c>>8)&255)-64)<=2 && Math.Abs(((c>>16)&255)-175)<=2)count++;
      }
      return count;
    }finally{SelectObject(dc,orig);DeleteObject(bmp);DeleteDC(dc);ReleaseDC(IntPtr.Zero,src);}
@@ -195,7 +195,7 @@ try{
                     if($pixels -ge 20){break}
                     Start-Sleep -Milliseconds 100
                 }
-                if($pixels -lt 20){throw 'Missing the mapped neutral Flubber fill before input'}
+                if($pixels -lt 20){throw 'Missing the fixed neutral Flubber fill before input'}
                 Set-Content -Path neutral.txt -Value $pixels
             }
             & "$PSScriptRoot/key.ps1" -Target $Target -Keys '39'
