@@ -291,3 +291,76 @@
      "copyright": "Copyright 2026 George Fejer",
      "icon": [
        "runner-icons/32x32.png",
+diff --git a/native/src/research_workspace/controlled_geometry.rs b/native/src/research_workspace/controlled_geometry.rs
+index 149b7f1..95bf3fb 100644
+--- a/native/src/research_workspace/controlled_geometry.rs
++++ b/native/src/research_workspace/controlled_geometry.rs
+@@ -153,6 +153,23 @@ mod tests {
+                 .version,
+             3
+         );
++        // A production WebView grant observes the same intrinsic geometry as
++        // the controlled fixture, without creating a test-only native receipt.
++        let mut webview = catalogue.clone();
++        webview["entries"][1]["geometry"] = catalogue["entries"][0]["geometry"].clone();
++        rehash(&mut webview);
++        service
++            .validate_runner_video_catalogue_v3(&workspace_id, &webview)
++            .unwrap();
++        let mut changed = receipt2.display_metadata.clone();
++        changed.video_width_px += 1;
++        webview["entries"][1]["geometry"] =
++            serde_json::to_value(derive_native_display_geometry_v2(&changed).unwrap()).unwrap();
++        rehash(&mut webview);
++        assert!(service
++            .validate_runner_video_catalogue_v3(&workspace_id, &webview)
++            .is_err());
++
+         let mut browser = catalogue.clone();
+         browser["entries"][1]["geometry"]["source"] = "browser-decoder".into();
+         browser["entries"][1]["geometry"]["rotationDegrees"] = serde_json::Value::Null;
+@@ -475,6 +492,44 @@ impl WorkspaceService {
+                 ));
+             };
+             let html_geometry = match &entry.geometry {
++                VideoDisplayGeometryV3::Controlled(_)
++                    if candidate.native_decode_receipt_v2.is_none() =>
++                {
++                    use crate::research_video_geometry::{
++                        NativeDisplayMetadataReceiptV2, SourceOrientationTagV2, SourceOrientationV2,
++                    };
++                    // Production attest_workspace_decode stores WebView intrinsic
++                    // dimensions. Derive only what its hash-bound frames prove.
++                    // Explicit rotation tags and other pixel ratios still require
++                    // their own matching proof. Never take them from the recipe.
++                    let observed = candidate
++                        .display_geometry
++                        .as_ref()
++                        .filter(|geometry| {
++                            candidate.decode_attestation
++                                == Some(DecodeEvidence::RepresentativeFramesV1)
++                                && geometry.rotation_degrees == 0
++                        })
++                        .ok_or_else(|| {
++                            CommandError::forbidden(
++                                "Video lacks fresh intrinsic WebView frame evidence.",
++                            )
++                        })?;
++                    let metadata = NativeDisplayMetadataReceiptV2 {
++                        schema: NATIVE_DISPLAY_METADATA_SCHEMA.to_owned(),
++                        version: 1,
++                        video_width_px: observed.display_width_px,
++                        video_height_px: observed.display_height_px,
++                        pixel_aspect_ratio: observed.pixel_aspect_ratio,
++                        source_orientation: SourceOrientationV2 {
++                            stream: SourceOrientationTagV2::Absent {},
++                            media: SourceOrientationTagV2::Absent {},
++                        },
++                    };
++                    VideoDisplayGeometryV3::Controlled(derive_native_display_geometry_v2(
++                        &metadata,
++                    )?)
++                }
+                 VideoDisplayGeometryV3::Controlled(_) => {
+                     let receipt = candidate.native_decode_receipt_v2.as_ref().ok_or_else(|| {
+                         CommandError::forbidden("Video lacks fresh controlled HTML video proof.")
