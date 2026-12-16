@@ -27,9 +27,18 @@ function Send-MenuKey([byte]$vk,$target){
 }
 $vlc=Start-Process -FilePath (Join-Path $root 'vlc.exe') -ArgumentList '--intf=qt --no-one-instance --ignore-config --no-qt-privacy-ask --no-metadata-network-access --no-qt-error-dialogs --no-plugins-cache --language=en' -PassThru
 try{
-    for($i=0;$i -lt 100 -and !$vlc.MainWindowHandle;$i++){Start-Sleep -Milliseconds 200;$vlc.Refresh()}
-    if(!$vlc.MainWindowHandle){throw 'VLC window missing'}
-    Start-Sleep 2
+    # A transient untitled window can appear while scanning the plugin cache.
+    for($i=0;$i -lt 180;$i++){
+        Start-Sleep -Milliseconds 250
+        $vlc.Refresh()
+        if($vlc.HasExited){throw "Player exited before startup: $($vlc.ExitCode)"}
+        if(!$vlc.MainWindowHandle -or $vlc.MainWindowTitle -notmatch 'VLC media player'){continue}
+        $handle=$vlc.MainWindowHandle
+        Start-Sleep -Milliseconds 1200
+        $vlc.Refresh()
+        if($vlc.MainWindowHandle -eq $handle -and $vlc.MainWindowTitle -match 'VLC media player'){break}
+    }
+    if($i -ge 180){throw 'Timed out waiting for the VLC player window'}
     Write-Host "Qt title $($vlc.MainWindowTitle)"
     [void][VlcMenu]::SetForegroundWindow($vlc.MainWindowHandle)
     Start-Sleep -Milliseconds 350
@@ -94,5 +103,6 @@ try{
         if(!$app.CloseMainWindow() -or !$app.WaitForExit(30000)){throw 'No clean exit'}
     }
 }finally{
-    if(!$vlc.HasExited -and (!$vlc.CloseMainWindow() -or !$vlc.WaitForExit(15000))){throw 'VLC did not exit cleanly'}
+    $vlc.Refresh()
+    if(!$vlc.HasExited -and (!$vlc.CloseMainWindow() -or !$vlc.WaitForExit(30000))){throw 'VLC did not exit cleanly'}
 }
