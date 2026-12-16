@@ -696,11 +696,32 @@ diff --git a/modules/gui/qt/menus.cpp b/modules/gui/qt/menus.cpp
 index b3ec20c..74e4cf6 100644
 --- a/modules/gui/qt/menus.cpp
 +++ b/modules/gui/qt/menus.cpp
-@@ -341,6 +341,60 @@ void VLCMenuBar::createMenuBar( MainInterface *mi,
+@@ -52,6 +52,9 @@
+ #include <QActionGroup>
+ #include <QSignalMapper>
+ #include <QStatusBar>
++#include <QCoreApplication>
++#include <QMessageBox>
++#include <QProcess>
+ 
+ /*
+   This file defines the main menus and the pop-up menu (right-click menu)
+@@ -341,6 +344,71 @@ void VLCMenuBar::createMenuBar( MainInterface *mi,
      /* View menu, a bit different */
      BAR_DADD( ViewMenu( p_intf, NULL, mi ), qtr( "V&iew" ), 4 );
  
 +    QMenu *flubberMenu = new QMenu( bar );
++    QAction *experiment = flubberMenu->addAction( qtr( "Open &Ledger experiment…" ) );
++    experiment->setEnabled( qgetenv( "VLC_FLUBBER_SESSION_ID" ).isEmpty() );
++    QObject::connect( experiment, &QAction::triggered, mi, [mi]() {
++        const QString player = QCoreApplication::applicationDirPath()
++                             + QStringLiteral( "/vlc-experiment.exe" );
++        if( !QProcess::startDetached( player, QStringList() ) )
++            QMessageBox::warning( mi, qtr( "VLC+" ),
++                                  qtr( "Could not start VLC+ experiment playback. Check the VLC+ installation." ) );
++    } );
++    flubberMenu->addSeparator();
++
 +    QAction *flubberSettings = flubberMenu->addAction( qtr( "&Settings…" ) );
 +    QObject::connect( flubberSettings, &QAction::triggered, mi,
 +                      [mi]() { mi->showFlubberControls(); } );

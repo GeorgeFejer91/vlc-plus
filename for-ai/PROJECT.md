@@ -7,8 +7,8 @@ feedback, outbound LSL and video-local CSV backup. The Qt panel owns
 presentation/input/settings. The Rust bridge owns an independent 480 Hz
 affect outlet, a 30 Hz playback and CSV schedule, and the CSV writer.
 
-Planner authors studies; Runner executes full protocols; VLC+ is an independent
-playback target. Under the user's 2026-11-06 instruction, this repository now
+Ledger authors studies. Experiment Runner and VLC+ are both runners for its
+unchanged JSON and referenced assets. Under the user's 2026-11-06 instruction, this repository now
 includes the self-contained Remote LSL Recorder source, UI, browser controller,
 locks and notices in `recorder/`. Its Rust core retains recording, XDF and
 remote-control authority; VLC remains a separate Qt process. No Planner editor
@@ -18,11 +18,27 @@ Recorder controller and the shared hotkey list, with no sibling checkout.
 
 ## Overall product goal
 
-Share explicitly versioned experiment contracts with Planner and Runner, so
-one authored JSON plus assets can be used on either capable execution target.
-This compatibility goal stays **open**. Full master execution, questionnaires,
-variant/participant selection and recovery are not implemented in VLC+.
-See [Planner integration](PLANNER-INTEGRATION.md).
+Ledger owns every experiment setting. Apply the [two-runner gate](VERIFICATION.md#two-runner-gate)
+to every change affecting a saved study. The JSON must drive actual playback,
+feedback, input and acquisition in both runners. A successful import in one
+runner cannot close the goal. The goal stays **open** through qualification of
+both runtimes. See [Planner integration](PLANNER-INTEGRATION.md).
+
+### Active checklist · Ledger playback
+
+- [x] Make the two-runner rule mandatory in the workspace, Ledger, Experiment
+  Runner and VLC+. The 2026-12-16 documentation checkpoints in Ledger and
+  Runner are `57f03aa` and `40f8f8e`.
+- [x] Compare a reopened synthetic master with verified questionnaire files,
+  real MP4s, policy v2 at 137 Hz and feedback v4. The Ledger and Runner
+  working trees included mapping changes during this check. Both JS readers
+  resolved the same six language and variant cases for JSON SHA-256
+  `9385366b34a7090a1f246cec2bc42fd8af94e360d5c15e57383b8c9e35f2a3ae`.
+- [ ] Qualify the same project in both desktop applications. Observe input,
+  layout, feedback, questionnaires, repeated clips, timing, CSV and independent
+  LSL/XDF capture. Check the packaged Windows menu and installed launch.
+  Until then, keep playback correspondence **PARTIAL**. The VLC+ source work
+  is local on `codex/ledger-vlc-playback` from `02e6de0`, unpublished.
 
 ## Goal: keyboard feedback and LSL responsiveness
 
@@ -254,6 +270,7 @@ and the published build and smoke receipts document the exact installer checks.
 | Path | Responsibility |
 | --- | --- |
 | `vlc-qt/` | VLC patch, Qt panel, settings/input, C ABI loader, panel check and local RC helper |
+| `ledger/` | VLC+ experiment window, pinned Runner execution source and LibVLC playback adapter |
 | `vlc-qt/bridge/` | Rust LSL worker, marker lifecycle and CSV writer |
 | `assets/face/` | Synthetic atlases, manifests and retained notices |
 | `package-stock-vlc.ps1`, `installer-stock-vlc.iss` | Windows staging and installer |

@@ -1,78 +1,56 @@
-# Planner and Runner integration
+# Planner and runner integration
 
-Read this when changing JSON readers, protocol execution, sampling, markers,
-input, saved settings or cross-project behavior. Product format support is
-listed in [JSON formats](../docs/experiment-formats.md); this file owns the
-integration goal and agent acceptance rules.
+## Standing forward compatibility requirement
 
-## Project boundaries
+Experiment Planner Ledger owns authoring. One save produces one
+`affect-research-planner-recipe` master and its referenced assets. **Experiment
+Runner and VLC+ are both runners.** Both must execute the researcher's settings
+from those exact bytes. This requirement applies to every new or changed
+setting, default, schema, asset rule and runtime interpretation. Apply the
+[two-runner gate](VERIFICATION.md#two-runner-gate) every time, including
+changes made only in another repository or without a schema bump.
 
-| Project | Authority |
+The user selects participant, language path and saved variant for a session.
+No separate VLC preset, hand-edited JSON, converter or manual reconstruction
+of the study is part of this workflow. Preserve the source and hash-bound
+assets. Preserve old schema meanings. An older reader must reject an unknown
+requirement before playback or acquisition. Record the missing capability and
+keep the requirement open until **both** runners implement it.
+
+## Owners and verification
+
+| Owner | Execution requirements for both runners |
 | --- | --- |
-| Affect Research Experiment Planner | Author and validate studies; export exact versioned recipes and referenced assets |
-| Affect Research Experiment Runner | Resolve participant/language/variant, execute the complete authored protocol and own its session evidence |
-| VLC+ | Native VLC playback, feedback and its own acquired input/sample/marker/CSV evidence; future strict recipe consumer |
-| Flubbercorder / Remote LSL Recorder | Independent stream subscription, recording and separately authorized controls |
+| P1 | Study identity and verified location, content, length, duration and geometry |
+| P2 | Authored language traversal, questionnaire files, wording, route, validation and responses |
+| P3 | Selected variant, repeated occurrences, exact video and interval order, marker identity |
+| P4 | Authored desktop geometry, placement, fit and calibration constraints |
+| P5 | Feedback presentation, mapping switches, fixed values, binding, grid and response timing |
+| P6 | Respect the selected target. Desktop cannot substitute for XR |
+| P7 | Strict schema, version and integrity, playback and acquisition policy, output and LSL settings |
 
-The desired result is one Planner recipe usable by Runner and VLC+ when each
-supports every requested feature. Separate GitHub projects do not authorize
-separate interpretations of the same field. Compatibility is based on schema,
-version, content identity and capability, never matching filenames alone.
+Consult the current [Ledger](https://github.com/GeorgeFejer91/experiment-planner-ledger)
+and [Experiment Runner](https://github.com/GeorgeFejer91/experiment-runner)
+compatibility maps, actual P7 writer, JS/Rust readers and native worker.
+Pin the source and fixture identities for each check. When changing the
+Runner pin, review and refresh the patches, check the locked dependencies and
+repeat the cross-project test. Never take a passing test in an old snapshot as
+proof that the current Ledger export runs in both targets.
 
-## Upstream sources and contract ownership
+## VLC+ implementation
 
-The extraction manifest pins Affect Research at
-`16106a70b57136c7243e85a5a05d83b0789bdd2c`. At that revision Planner's exporter
-is `site/src/research/vlc-flubber-appearance.js`, with its test at
-`test/research-vlc-flubber-appearance.test.js`. The original modules generated
-`examples/planner-appearance.v1.json`; it is an appearance-only fixture.
+The Windows experiment mode uses the pinned Runner source with a VLC media
+adapter. See [formats and build notes](../docs/experiment-formats.md). The
+native protocol owns occurrence transitions, inputs, neutral resets, sampling,
+evidence and partial outcomes. WebView projections supply questionnaires and
+feedback. LibVLC plays verified local videos. Keep ordinary Qt preferences,
+the standalone Rust bridge streams and Recorder sessions separate. The
+historical `vlc-flubber-appearance/v1` example and VLC feedback snapshots
+exercise standalone settings only.
 
-The continuing repository is
-[affect-tracker-research](https://github.com/GeorgeFejer91/affect-tracker-research).
-Consult its current `AGENTS.md`, compatibility map, strict JS/Rust readers and
-P7 recipe owner before choosing a full-master support version. Its paths and
-saved generations have changed since the extraction revision. Pin the exact
-Planner and Runner commits used by each new correspondence fixture; do not
-infer support from an older README or overwrite historical schema meanings.
-
-## Planner compartments and VLC+ support today
-
-| Planner owner | Authored material | VLC+ status |
-| --- | --- | --- |
-| P1 | Study/workspace, exact video identity and geometry | Opens local files; no complete P1 recipe/asset verification reader |
-| P2 | Language tree, questionnaires, routes and asset hashes | Unsupported |
-| P3 | Variants, exact video/ISI sequence and marker contract | Unsupported as a Planner protocol |
-| P4 | Authored screen/video/feedback geometry | Native player settings exist; no P4 semantic correspondence |
-| P5 | Feedback, mappings, response and input | Standalone appearance subset imports; this does not import bindings or acquisition policy |
-| P6 | Optional XR layout | Unsupported |
-| P7 | Complete master, policy, integrity and save/reopen | Complete master intake unsupported |
-
-`vlc-feedback-settings/v4` and earlier versions are VLC-local settings. They do
-not replace a P7 master or import the Planner response policy.
-Flubbercorder's `flubbercorder-experiment/v1` belongs to that companion and is
-not the common Planner experiment format.
-
-## Next milestone: exact common-recipe intake
-
-1. Select an actual Planner/Runner revision pair and supported saved
-   generation. Keep their complete authoritative schema; do not introduce a
-   VLC-only experiment schema or hand-picked field reader.
-2. Put a strict reader and capability report at VLC+'s intake boundary.
-   Reject unsupported features before playing, opening outputs or emitting
-   attempt markers. Preserve original JSON bytes and hash-bound assets.
-3. Resolve the same participant/language/variant into the same ordered step
-   plan as Runner. Requested questionnaires/ISIs, rate, input, layout, resets,
-   markers, timestamps and recovery must each have an explicit consumer.
-4. Declare real backend differences. Current VLC+ nominal 30 Hz output and
-   filename-based markers do not equal Runner's authored cadence and semantic
-   event contracts. Browser Runner also has a different capability boundary.
-5. Implement only a declared executable subset until the complete set has
-   consumers. A recipe outside that subset must fail with a precise reason.
-6. Test one exact recipe and asset tree independently in Planner, Runner and
-   VLC+. Compare identity, derived plans and semantic event meaning. Then
-   qualify installed video, physical input, timing and independent XDF
-   reconstruction against the exact changed artifacts.
-
-No runtime compatibility adapter is added by the extraction milestone. A
-future shared contract package is justified only after two concrete consumers
-need it; avoid copied validators drifting across three repositories.
+Check actual playback, pause/resume, repeated clips, failure, questionnaire
+submission, timestamps, requested rates, CSV/TSV, LSL and independent XDF
+against the exact artifacts. Shared source and equal plans alone cannot
+establish installed or scientific equivalence. XR and resumption of partial
+attempts remain unsupported. Keep the overall goal open until observed
+evidence covers both targets.

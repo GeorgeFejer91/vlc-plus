@@ -1,5 +1,34 @@
 # Verification and readiness gates
 
+## Two-runner gate
+
+Always apply this gate to changes in authored settings, defaults, export,
+asset binding, interpretation or execution. Ledger owns authoring. Experiment
+Runner and VLC+ must consume the same unchanged master JSON and assets.
+No target-specific export, second preset or re-entry of settings is allowed.
+
+1. Trace each affected field from Ledger through **both** runners. Update the
+   writer, readers, runtime consumers and regression tests wherever needed.
+   Preserve prior generations and their original meanings.
+2. Save and reopen a non-default synthetic study in Ledger. Use identical bytes,
+   verified assets, participant, language and variant in both runners. Compare
+   resolved steps and observe the affected playback, layout, feedback, input,
+   timing and recorded outputs. Check that local preferences cannot override
+   the authored settings.
+3. Reject unknown or unsupported requirements and missing or altered assets
+   with a clear reason before playback or acquisition. Never silently skip,
+   substitute or reinterpret a setting.
+4. Record the fixture digest, source revisions and separate evidence for
+   Experiment Runner and VLC+. Parsing alone or one passing runner cannot
+   establish compatibility. If either runner lacks a consumer or verification,
+   keep the change open and name the gap. A safe refusal is still a gap.
+
+For the cross-project regression check, prepare the VLC+ build and run
+`node ledger/correspondence.mjs ../experiment-planner-ledger ../experiment-runner`
+with the current independent checkouts. Include the compiled native plan
+probe and generated media as described in [the build notes](../docs/experiment-formats.md#build-and-check).
+Extend the fixture for each new setting. Follow with the runtime checks above.
+
 Evidence must match its claim. Use `VERIFIED`, `PARTIAL`, `BLOCKED`, or
 `NOT RUN`; missing tools or hardware never count as a pass.
 
@@ -8,7 +37,7 @@ Evidence must match its claim. Use `VERIFIED`, `PARTIAL`, `BLOCKED`, or
 - Unmodified imports/atlases match upstream; declared adaptations retain
   upstream identity and the bridge lifetime fix has an exact standalone hash.
 - No source/build/license path requires an Affect Research sibling checkout.
-- The common-recipe target and current appearance-only support are explicit.
+- The common-recipe target and the limits of each execution mode are explicit.
 - Required notices and a complete committed source archive accompany packaging.
 - Repository context passes; the intended public remote matches local HEAD.
 

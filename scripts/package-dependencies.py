@@ -44,6 +44,20 @@ def output(command, **kwargs):
     return subprocess.check_output(command, text=True, encoding="utf-8", **kwargs).strip()
 
 
+def experiment_sources(lock, vendor):
+    """Match the experiment's frozen dependencies to their vendored sources."""
+    for package in tomllib.loads(lock.read_text(encoding="utf-8"))["package"]:
+        if not package.get("source", "").startswith("registry+"):
+            continue
+        name, version = package["name"], package["version"]
+        folder = vendor / f"{name}-{version}"
+        checksum = json.loads((folder / ".cargo-checksum.json").read_text(encoding="utf-8"))
+        if checksum["package"] != package["checksum"]:
+            raise ValueError(f"Experiment crate checksum mismatch: {name} {version}")
+        yield {"name": name, "version": version, "crateSha256": package["checksum"],
+               "source": f"rust-vendor/{folder.name}"}
+
+
 def main():
     parser = argparse.ArgumentParser()
     parser.add_argument("--project", type=Path, required=True)
@@ -78,6 +92,7 @@ def main():
         if not sources.is_relative_to(root / "build"):
             raise ValueError("Temporary source output escaped the build tree")
         shutil.copyfile(stage / "source/vlc-plus-source.zip", sources / "vlc-plus-source.zip")
+        shutil.copyfile(stage / "source/runner-source.zip", sources / "runner-source.zip")
         archive_cache = {}
         for owner, names in sorted(owners.items()):
             name, version = output([str(pacman), "-Q", owner]).split(" ", 1)
@@ -140,7 +155,9 @@ def main():
             print(f"Preserved {owner} {version}: licenses and signed sources", flush=True)
 
         vendor = sources / "rust-vendor"
-        subprocess.run(["cargo", "vendor", "--locked", "--versioned-dirs", str(vendor)], cwd=root / "vlc-qt/bridge", check=True)
+        experiment = root / "build/ledger/source/native/Cargo.toml"
+        subprocess.run(["cargo", "vendor", "--locked", "--versioned-dirs", "--sync", str(experiment), str(vendor)],
+                       cwd=root / "vlc-qt/bridge", check=True)
         lock = tomllib.loads((root / "vlc-qt/bridge/Cargo.lock").read_text(encoding="utf-8"))
         for package in lock["package"]:
             if not package.get("source", "").startswith("registry+"):
@@ -172,7 +189,8 @@ def main():
         (sources / "upstream").mkdir()
         shutil.copyfile(upstream, sources / "upstream" / vlc["file"])
         manifest = {"schema": "vlc-plus-dependency-sources/v1", "sourceCommit": output(["git", "-C", str(root), "rev-parse", "HEAD"]),
-                    "vlcSource": vlc, "msys2": packages, "rust": rust_packages}
+                    "vlcSource": vlc, "msys2": packages, "rust": rust_packages,
+                    "experimentRust": list(experiment_sources(experiment.with_name("Cargo.lock"), vendor))}
         text = json.dumps(manifest, indent=2) + "\n"
         (sources / "dependency-sources.json").write_text(text, encoding="utf-8")
         (stage / "source/dependency-sources.json").write_text(text, encoding="utf-8")

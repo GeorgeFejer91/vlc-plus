@@ -1,0 +1,269 @@
+--- a/native/Cargo.toml
++++ b/native/Cargo.toml
+@@ -49,6 +49,7 @@
+ gilrs = { version = "0.11.2", default-features = false, features = ["xinput"] }
+ # The existing Tauri backend delivers Windows Raw Input before frontend dispatch.
+ tauri-runtime-wry = "=2.11.4"
++windows-sys = { version = "0.61", features = ["Win32_Foundation", "Win32_UI_WindowsAndMessaging"] }
+ 
+ [features]
+ default = ["lsl-streaming", "native-acquisition-windows"]
+--- a/native/Cargo.lock
++++ b/native/Cargo.lock
+@@ -31,6 +31,7 @@
+  "unicode-segmentation",
+  "url",
+  "uuid",
++ "windows-sys 0.61.2",
+  "zmij",
+ ]
+ 
+--- a/native/src/bin/runner.rs
++++ b/native/src/bin/runner.rs
+@@ -1,3 +1,5 @@
++#![windows_subsystem = "windows"]
++
+ fn main() {
+     affect_research::run_runner(tauri::generate_context!("tauri.runner.conf.json"));
+ }
+--- a/native/src/lib.rs
++++ b/native/src/lib.rs
+@@ -1,6 +1,8 @@
+ #![deny(unsafe_op_in_unsafe_fn)]
+ #![deny(clippy::undocumented_unsafe_blocks)]
+ 
++mod decoder;
++mod vlc;
+ mod research_clock;
+ mod research_commands;
+ mod research_contracts;
+@@ -390,6 +392,7 @@
+             }
+             if window.label() == "research" {
+                 if let WindowEvent::CloseRequested { api, .. } = event {
++                    vlc::close();
+                     // A strong Rust clone alone does not veto OS destruction.
+                     // Keep the parent/event loop alive through actual native join.
+                     api.prevent_close();
+@@ -466,6 +469,8 @@
+             research_commands::research_export_video_catalogue,
+         ]),
+         DesktopRole::Runner => builder.invoke_handler(tauri::generate_handler![
++            vlc::vlc_playback,
++            vlc::vlc_probe,
+             research_runner_master::commands::research_runner_master_plan,
+             research_runner_master::commands::research_runner_master_rescan,
+             research_runner_master::commands::research_runner_master_html_video_url,
+--- a/native/src/research_runner_master/commands.rs
++++ b/native/src/research_runner_master/commands.rs
+@@ -34,7 +34,7 @@
+     pub protocol_step_position: u32,
+ }
+ 
+-fn authorize(window: &WebviewWindow) -> ResearchResult<()> {
++pub(crate) fn authorize(window: &WebviewWindow) -> ResearchResult<()> {
+     if window.label() != "research"
+         || window.try_state::<DesktopRole>().as_deref() != Some(&DesktopRole::Runner)
+     {
+@@ -201,7 +201,7 @@
+             "recipeSourceByteSha256":prepared.plan.recipe_source_byte_sha256,"planIdentitySha256":prepared.plan.plan_identity_sha256,
+             "mediaBindingCount":bindings.len(),"viewportMatches":viewport_matches,"viewportMode":viewport_mode,"viewportScale":viewport_scale,
+             "htmlVideoStartReady":reasons.is_empty(),"nativeStartReady":reasons.is_empty(),"reasons":reasons,
+-            "playbackProtocol":"html-video-element"});
++            "playbackProtocol":"vlc-plus-libvlc-3"});
+         if validation { Ok(serde_json::json!({"schema":"affect-runner-validation-preflight","version":1,"result":result})) } else { Ok(result) }
+     })).await.map_err(|_| CommandError::forbidden("Master preflight did not finish."))?
+ }
+--- a/native/src/research_runner_master/storage.rs
++++ b/native/src/research_runner_master/storage.rs
+@@ -149,6 +149,7 @@
+             "participantId":prepared.plan.participant_id,"participant":participant,
+             "recipeSourceByteSha256":prepared.plan.recipe_source_byte_sha256,"planIdentitySha256":prepared.plan.plan_identity_sha256,
+             "buildCommit":env!("AFFECT_TRACKER_BUILD_COMMIT"),"appVersion":env!("CARGO_PKG_VERSION"),
++            "playbackProtocol":"vlc-plus-libvlc-3",
+             "outputDirectory":format!("outputs/{}/{}/{}", recipe_directory_name(&prepared.plan.recipe_source_byte_sha256)?, prepared.plan.participant_id, session_name),
+             "status":"prepared","completedStepCount":0});
+         if matches!(prepared.plan.version, 2..=6) {
+--- a/native/src/research_workspace.rs
++++ b/native/src/research_workspace.rs
+@@ -1073,6 +1073,18 @@
+             import_planner_video(&source, &destination)?;
+         }
+         self.rescan_planner_videos(workspace_id)
++    }
++
++    pub(crate) fn vlc_file(
++        &self, workspace_id: &str, grant_id: &str, sha256: &str, bytes: u64,
++    ) -> ResearchResult<Arc<Mutex<File>>> {
++        let mut guard = self.lock_selected();
++        let workspace = selected_mut(&mut guard, workspace_id)?;
++        validate_selected_workspace(workspace)?;
++        workspace.media_grants.get(grant_id)
++            .filter(|grant| grant.sha256 == sha256 && grant.byte_length == bytes)
++            .map(|grant| Arc::clone(&grant.file))
++            .ok_or_else(|| CommandError::forbidden("This VLC video grant is missing or stale."))
+     }
+ 
+     pub fn issue_media_url(
+--- a/native/src/research_commands.rs
++++ b/native/src/research_commands.rs
+@@ -773,6 +773,7 @@
+ /// or runtime is created by selecting a recipe.
+ #[tauri::command]
+ pub async fn research_load_planner_recipe(
++    startup: Option<bool>,
+     window: WebviewWindow,
+     app: AppHandle,
+     role: State<'_, crate::research_desktop::DesktopRole>,
+@@ -793,12 +794,19 @@
+         if let Some(directory) = planner_directory {
+             dialog = dialog.set_directory(directory);
+         }
+-        let Some(selection) = dialog.blocking_pick_file() else {
+-            return Ok(None);
++        let supplied = (remember_candidate && startup == Some(true))
++            .then(|| std::env::args_os().nth(1)).flatten().map(std::path::PathBuf::from);
++        let path = if let Some(path) = supplied {
++            if !path.is_absolute() || !path.extension().is_some_and(|ext| ext.eq_ignore_ascii_case("json")) {
++                return Err(CommandError::forbidden("Choose an absolute Ledger JSON path."));
++            }
++            path
++        } else {
++            let Some(selection) = dialog.blocking_pick_file() else {
++                return Ok(None);
++            };
++            selection.into_path().map_err(|_| CommandError::forbidden("Select a local recipe file."))?
+         };
+-        let path = selection
+-            .into_path()
+-            .map_err(|_| CommandError::forbidden("Select a local recipe file."))?;
+         let mut document = read_supported_planner_recipe_path(&path)?;
+         if remember_candidate {
+             app.state::<crate::research_runner_recent::RunnerRecentExperiment>()
+--- a/experiment-runner/src/app.js
++++ b/experiment-runner/src/app.js
+@@ -1,5 +1,7 @@
+ import { runnerMarkup } from "./view.js";
+-import { attestRunnerHtmlVideo, createRunnerHtmlVideoPlayer } from "./html-video-player.js";
++import { attestRunnerHtmlVideo } from "./html-video-player.js";
++import { createVlcPlayer } from "./video.mjs";
++import { feedbackLabels } from "./labels.mjs";
+ import { plannerRecipeTransportText } from "../../experiment-planner/web/src/research/planner-recipe-transport.js";
+ import { readRunnerRecipe, resolveRunnerSelection, resolveLanguageSelectionTraversalStepV1, runnerFeedbackState, runnerLanguageTree, runnerInput, runnerMasterFeedbackState } from "./recipe.js";
+ import { NativePackageProtocolAdapter } from "../../experiment-planner/web/src/research/native-package-protocol.js";
+@@ -70,7 +71,7 @@
+   // occurrences, so a late event from the previous one cannot advance this one.
+   let videoOccurrence = null;
+   const ownerOf = (occurrenceId) => (!destroyed && videoOccurrence?.id === occurrenceId ? videoOccurrence : null);
+-  const validationVideo = createRunnerHtmlVideoPlayer(query("run-native-video-host"), {
++  const validationVideo = createVlcPlayer(query("run-native-video-host"), {
+     invoke, windowObject,
+     // Browser media URLs are object URLs owned by this page; desktop
+     // research-media URLs need no release.
+@@ -1096,11 +1096,15 @@
+     text("runner-preparation-title", [2, 3, 4, 5, 6].includes(master?.version) ? "Experiment language" : "Participant details");
+     variantPicker.adopt(candidate);
+     const details = query("runner-recipe-details"); details.replaceChildren();
++    const anchors = master ? feedbackLabels(master.segments.P5.presentation) : [];
++    root.querySelector(".run-feedback-stage").setAttribute("aria-label",
++      ["Recipe feedback", ...anchors.map(([direction, label]) => direction + " " + label)].join(". "));
+     for (const [label, detail] of master ? [
+       ["Recipe", master.recipeId], ["SHA-256", candidate.canonicalSourceByteSha256],
+       ["Videos", master.segments.P1.videoCatalogue.entries.length], ["Sampling", `${master.policy.samplingFrequencyHz} Hz · ${master.policy.acquisitionWindow === "fullAttempt" ? "full attempt" : "active video only"}`],
+       ["Layout", `${master.presentationTarget} · ${master.segments.P4.reference.source.policy} · ${master.segments.P4.units}`],
+       ["Feedback", `${master.segments.P5.presentation.renderer} · ${master.segments.P5.response.mode}`],
++      ...anchors,
+     ] : [
+       ["Package", candidate.package.packageId], ["SHA-256", candidate.canonicalSourceByteSha256],
+       ["Videos", candidate.package.assets.stimuli.length], ["Sampling", `${candidate.package.settings.experiment.samplingFrequencyHz} Hz`],
+@@ -1151,7 +1152,7 @@
+       const layout = masterLayoutReadiness(candidate);
+       preflight = layout.compatible ? checked : { ...checked, htmlVideoStartReady: false, reasons: [...checked.reasons, layout.message] };
+       text("runner-preflight", !layout.compatible ? `Saved layout cannot be honoured on this display. ${layout.message}`
+-        : checked.htmlVideoStartReady ? `Master and ${scan.stimuli.length} video file(s) verified for HTML playback.${layout.note ? ` ${layout.note}` : ""}`
++        : checked.htmlVideoStartReady ? `Master and ${scan.stimuli.length} video file(s) verified for VLC playback.${layout.note ? ` ${layout.note}` : ""}`
+         : `Master media binding incomplete. ${checked.reasons.join(" · ")}`);
+       return;
+     }
+@@ -1236,7 +1237,7 @@
+         const key = `${status.runId}:${status.position}`;
+         if (masterVideoPlayback?.key !== key) {
+           masterVideoPlayback = { key, state: "starting" };
+-          text("runner-timing", "HTML video native run · loading video");
++          text("runner-timing", "VLC · loading video");
+           videoOccurrence = { id: key, kind: "master", position: status.position };
+           const result = await validationVideo.playStep({
+             workspaceId: workspace.workspaceId,
+@@ -1380,10 +1381,10 @@
+     if (destroyed) return;
+     recentFiles.render(listing); recentExperiments = listing;
+   }
+-  async function loadExperiment(previous = false) {
++  async function loadExperiment(previous = false, startup = false) {
+     if (acquisitionActive() || recorder?.active) throw new Error("Finish the active session or recording before loading an experiment.");
+     const loaded = typeof previous === "string" ? await invoke("research_runner_recent_experiments", { action: "load", entryId: previous })
+-      : previous ? await invoke("research_runner_previous_experiment", { action: "load" }) : await invoke("research_load_planner_recipe");
++      : previous ? await invoke("research_runner_previous_experiment", { action: "load" }) : await invoke("research_load_planner_recipe", { startup });
+     if (!loaded) return;
+     const receipt = loaded.document;
+     workspace = loaded.workspace ?? await invoke("research_workspace_status");
+@@ -1420,7 +1421,7 @@
+     if (recipe.recipe && disposition !== "new-attempt") throw new Error("Master recovery is not implemented. Start an explicitly confirmed new attempt; prior partial files remain retained.");
+     if (disposition !== "finalize") {
+       if (recipe.recipe) {
+-        if (!preflight.htmlVideoStartReady) throw new Error("HTML video experiment playback is not ready for this selection.");
++        if (!preflight.htmlVideoStartReady) throw new Error("VLC playback is unavailable. " + preflight.reasons.join(" · "));
+       } else {
+         throw new Error("Legacy native experiment playback is retired in this build.");
+       }
+@@ -1566,7 +1567,7 @@
+     destroy,
+   });
+   root.runner = controller;
+-  if (recentExperiments?.entries.length && !protocol.active && !recorder?.active) await action(() => loadExperiment(true));
++  if (!protocol.active && !recorder?.active) await action(() => loadExperiment(false, true));
+   if (!recipe) query("runner-open").focus();
+   return controller;
+ }
+--- a/experiment-runner/src/html-video-player.js
++++ b/experiment-runner/src/html-video-player.js
+@@ -25,13 +25,18 @@
+     await new Promise(resolve => setTimeout(resolve, 80));
+     video.pause();
+     if (!isCurrent()) return;
++    const mutedPlaybackMs = performance.now() - started;
++    video.removeAttribute("src");
++    video.load();
++    await invoke("vlc_probe", { workspaceId, grant: mediaGrantId, sha256, bytes: byteLength });
++    if (!isCurrent()) return;
+     await invoke("research_attest_workspace_decode", { attestation: {
+       ...attestation,
+       attestationKind: "attestRepresentativeFramesV1",
+       observedDurationMs: probe.durationSeconds * 1_000,
+       videoWidth: probe.videoWidth,
+       videoHeight: probe.videoHeight,
+-      mutedPlaybackMs: performance.now() - started,
++      mutedPlaybackMs,
+       decodedPositionsMs: probe.decodedPositionsSeconds.map(position => position * 1_000),
+     } });
+     attested = true;
+--- a/native/tauri.runner.conf.json
++++ b/native/tauri.runner.conf.json
+@@ -13,7 +13,7 @@
+     "windows": [
+       {
+         "label": "research",
+-        "title": "Experiment Runner",
++        "title": "VLC+ · Ledger experiment",
+         "url": "index.html",
+         "width": 800,
+         "height": 680,
+@@ -32,7 +32,7 @@
+     "targets": "all",
+     "category": "Education",
+     "shortDescription": "Desktop experiment execution and LSL recording",
+-    "longDescription": "Consumes Experiment Planner recipes, plays stimuli with the lightweight HTML-compatible video surface, and records selected LSL streams to XDF. Runtime qualification remains separately gated.",
++    "longDescription": "Consumes Experiment Planner recipes, plays verified stimuli through VLC, and records selected LSL streams to XDF. Runtime qualification remains separately gated.",
+     "copyright": "Copyright 2026 George Fejer",
+     "icon": [
+       "runner-icons/32x32.png",

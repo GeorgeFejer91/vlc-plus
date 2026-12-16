@@ -44,6 +44,8 @@ jobs:
       - uses: pnpm/action-setup@f40ffcd9367d9f12939873eb1018b921a783ffaa
         with:
           version: '11.25.0'
+      - name: VLC experiment playback events and authored feedback labels
+        run: node --test ledger/video.test.mjs
       - name: Embedded Recorder source and UI
         shell: pwsh
         run: ./build-recorder.ps1 -CheckOnly
@@ -70,7 +72,7 @@ jobs:
       - name: PowerShell syntax
         shell: pwsh
         run: |
-          $scripts = @('package-stock-vlc.ps1', 'build-windows.ps1') + @(Get-ChildItem vlc-qt,scripts,installer-suite -Filter '*.ps1' | ForEach-Object FullName)
+          $scripts = @('package-stock-vlc.ps1', 'build-windows.ps1') + @(Get-ChildItem vlc-qt,scripts,installer-suite,ledger -Filter '*.ps1' | ForEach-Object FullName)
           foreach ($script in $scripts) {
             $parseErrors = $null
             [void][Management.Automation.Language.Parser]::ParseFile((Resolve-Path $script), [ref]$null, [ref]$parseErrors)

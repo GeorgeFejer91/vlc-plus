@@ -1,5 +1,11 @@
 # vlc-plus agent control plane
 
+**Standing forward compatibility rule.** Ledger authors the settings once.
+The same exported JSON and assets must work in **both Experiment Runner and
+VLC+**. For every change affecting a setting, default, asset or its meaning,
+apply the [two-runner gate](VERIFICATION.md#two-runner-gate), even if the
+schema version stays the same.
+
 Read this file first. It is a router, not the complete project manual.
 
 ## Purpose

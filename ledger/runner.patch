@@ -1,0 +1,2236 @@
+diff --git a/experiment-planner/web/src/math.js b/experiment-planner/web/src/math.js
+index 5aa6ab3..a9e85ae 100644
+--- a/experiment-planner/web/src/math.js
++++ b/experiment-planner/web/src/math.js
+@@ -172,7 +172,7 @@ function mix(start, end, amount) {
+   return start + (end - start) * amount;
+ }
+ 
+-function rgbToHsv(red, green, blue) {
++export function rgbToHsv(red, green, blue) {
+   const r = red / 255;
+   const g = green / 255;
+   const b = blue / 255;
+@@ -190,7 +190,7 @@ function rgbToHsv(red, green, blue) {
+   return [hue, maximum === 0 ? 0 : delta / maximum, maximum];
+ }
+ 
+-function hsvToRgb(hue, saturation, value) {
++export function hsvToRgb(hue, saturation, value) {
+   const chroma = value * saturation;
+   const section = hue * 6;
+   const x = chroma * (1 - Math.abs((section % 2) - 1));
+@@ -224,7 +224,7 @@ export const DEFAULT_AFFECT_PALETTE = Object.freeze({
+   right: "#5dffb0",
+ });
+ 
+-function hexToRgb(value) {
++export function hexToRgb(value) {
+   const match = /^#([\da-f]{2})([\da-f]{2})([\da-f]{2})$/i.exec(value);
+   return match ? match.slice(1).map((component) => Number.parseInt(component, 16)) : null;
+ }
+diff --git a/experiment-planner/web/src/research/feedback-layout.js b/experiment-planner/web/src/research/feedback-layout.js
+index 1c04e8e..7017384 100644
+--- a/experiment-planner/web/src/research/feedback-layout.js
++++ b/experiment-planner/web/src/research/feedback-layout.js
+@@ -1,6 +1,6 @@
+ import { canonicalJson } from "./canonical.js";
+ import { deriveFeedbackEnvelopeV1, resolveFeedbackEnvelopeV1 } from "./feedback-envelope.js";
+-import { validateFeedbackContribution, validateFeedbackContributionV2 } from "./feedback-settings.js";
++import { validateFeedbackContribution, validateVersionedFeedbackContribution } from "./feedback-settings.js";
+ 
+ export const FEEDBACK_ENVELOPE_V2_ALGORITHM = "feedback-envelope-v2";
+ 
+@@ -10,10 +10,17 @@ export function resolveFeedbackEnvelopeV2(value, overlaySideCssPx) {
+   if (!Number.isFinite(overlaySideCssPx) || overlaySideCssPx <= 0) {
+     throw new RangeError("An explicit positive SVG viewport side in CSS pixels is required.");
+   }
+-  const configuration = validateFeedbackContributionV2(value);
++  const configuration = validateVersionedFeedbackContribution(value);
+   const { visual, presentation, response, mappings } = configuration;
+   const selected = { ...visual, gridEnabled: presentation.renderer === "grid", flubberEnabled: presentation.renderer === "flubber" };
+-  const legacy = deriveFeedbackEnvelopeV1({ visual: selected, mappings });
++  const { mappingEnabled, fixedMappingValues } = configuration;
++  const boundsMappings = mappingEnabled ? { ...mappings } : mappings;
++  for (const id of ["projectionAmplitude", "waveSizeVariation"]) {
++    if (mappingEnabled?.[id] === false) {
++      boundsMappings[id] = { ...mappings[id], min: fixedMappingValues[id], max: fixedMappingValues[id] };
++    }
++  }
++  const legacy = deriveFeedbackEnvelopeV1({ visual: selected, mappings: boundsMappings });
+   let flubber = legacy.flubber, grid = legacy.grid;
+   // Project-authored procedural Face: head and every feature, including scaled
+   // strokes, stay inside the 200-unit square for all x/y in [-1,1].
+@@ -40,12 +47,13 @@ export function resolveFeedbackEnvelopeV2(value, overlaySideCssPx) {
+   if (!Number.isFinite(halfExtentCssPx)) throw new RangeError("Feedback extent exceeds the finite range.");
+   return Object.freeze({ algorithmVersion: FEEDBACK_ENVELOPE_V2_ALGORITHM, origin: "design-centre",
+     configurationKey: canonicalJson({ algorithmVersion: FEEDBACK_ENVELOPE_V2_ALGORITHM,
+-      visual: selected, mappings, presentation, response }),
++      visual: selected, mappings, presentation, response,
++      ...(mappingEnabled ? { mappingEnabled, fixedMappingValues } : {}) }),
+     overlaySideCssPx, halfExtentCssPx, flubber, grid, face });
+ }
+ 
+ export function resolveFeedbackEnvelope(value, overlaySideCssPx) {
+   const validated = validateFeedbackContribution(value);
+-  return validated.version === 2 ? resolveFeedbackEnvelopeV2(validated, overlaySideCssPx)
++  return validated.version ? resolveFeedbackEnvelopeV2(validated, overlaySideCssPx)
+     : resolveFeedbackEnvelopeV1(validated, overlaySideCssPx);
+ }
+diff --git a/experiment-planner/web/src/research/feedback-settings.js b/experiment-planner/web/src/research/feedback-settings.js
+index 562c259..d50164d 100644
+--- a/experiment-planner/web/src/research/feedback-settings.js
++++ b/experiment-planner/web/src/research/feedback-settings.js
+@@ -1,4 +1,10 @@
+ import { validateFeedbackContributionV1 } from "./feedback-contribution.js";
++import { FLUBBER_MAPPING_SPECS } from "./mappings.js";
++
++const numericMappingIds = Object.keys(FLUBBER_MAPPING_SPECS);
++export const DEFAULT_MAPPING_ENABLED = Object.freeze(Object.fromEntries(
++  [...numericMappingIds, "color"].map(id => [id, true]),
++));
+ 
+ export const FEEDBACK_SETTINGS_SCHEMA = "affect-research-feedback";
+ export const FEEDBACK_SETTINGS_VERSION = 2;
+@@ -65,14 +71,43 @@ export function validateFeedbackContributionV2(value) {
+       grid: Object.freeze({ columns, rows }),
+       fullSpanDurationMs: number(r.fullSpanDurationMs, 250, 15000, "Full-span duration (ms)", true),
+       holdRule: choice(r.holdRule, ["separatePresses", "repeatWhileHeld"], "Hold rule"),
+-      repeatDelayMs: number(r.repeatDelayMs, 500, 5000, "Repeat interval (ms)", true),
++      repeatDelayMs: number(r.repeatDelayMs, 5, 5000, "Repeat interval (ms)", true),
+     }),
+   });
+ }
+ 
++export function validateVersionedFeedbackContribution(value) {
++  if (value?.version === 4) {
++    exact(value, ["schema", "version", "input", "visual", "mappings", "presentation", "response", "gridColor",
++      "mappingEnabled", "fixedMappingValues"], "Feedback settings v4");
++    const { mappingEnabled, fixedMappingValues, ...versioned } = value;
++    const enabledIds = Object.keys(DEFAULT_MAPPING_ENABLED);
++    exact(mappingEnabled, enabledIds, "Feedback mapping switches");
++    exact(fixedMappingValues, numericMappingIds, "Fixed feedback values");
++    return Object.freeze({
++      ...validateVersionedFeedbackContribution({ ...versioned, version: 3 }), version: 4,
++      mappingEnabled: Object.freeze(Object.fromEntries(enabledIds.map(id => [
++        id, boolean(mappingEnabled[id], `${FLUBBER_MAPPING_SPECS[id]?.label ?? "Color"} enabled`),
++      ]))),
++      fixedMappingValues: Object.freeze(Object.fromEntries(numericMappingIds.map(id => {
++        const { allowedMin, allowedMax, label } = FLUBBER_MAPPING_SPECS[id];
++        return [id, number(fixedMappingValues[id], allowedMin, allowedMax, `${label} fixed value`)];
++      }))),
++    });
++  }
++  if (value?.version !== 3) return validateFeedbackContributionV2(value);
++  exact(value, ["schema", "version", "input", "visual", "mappings", "presentation", "response", "gridColor"], "Feedback settings v3");
++  const { gridColor, ...versioned } = value;
++  if (typeof gridColor !== "string" || !/^#[0-9a-f]{6}$/iu.test(gridColor)) {
++    throw new TypeError("Grid color must be a six-digit hex color.");
++  }
++  return Object.freeze({ ...validateFeedbackContributionV2({ ...versioned, version: 2 }),
++    version: 3, gridColor: gridColor.toLowerCase() });
++}
++
+ export function validateFeedbackContribution(value) {
+   return value && (Object.hasOwn(value, "schema") || Object.hasOwn(value, "version"))
+-    ? validateFeedbackContributionV2(value) : validateFeedbackContributionV1(value);
++    ? validateVersionedFeedbackContribution(value) : validateFeedbackContributionV1(value);
+ }
+ 
+ /** Explicit NEW-authoring initialization, never called by a V2 reader. */
+diff --git a/experiment-planner/web/src/research/feedback-surface.js b/experiment-planner/web/src/research/feedback-surface.js
+index 4cf05e4..5823470 100644
+--- a/experiment-planner/web/src/research/feedback-surface.js
++++ b/experiment-planner/web/src/research/feedback-surface.js
+@@ -1,3 +1,5 @@
++const QUADRANT_PATH = "M0 0H100V100H0ZM50 0V100M0 50H100";
++
+ /** Shared render-only SVG surface; no authoring, input or acquisition authority. */
+ export function previewOverlayMarkup({ includeFace = false } = {}) {
+   const faceMarkup = includeFace ? `
+@@ -21,7 +23,6 @@ export function previewOverlayMarkup({ includeFace = false } = {}) {
+     >
+       <canvas class="preview-grid-canvas" data-preview-grid-canvas aria-hidden="true"></canvas>
+       <svg data-preview-grid viewBox="0 0 100 100" aria-hidden="true" focusable="false">
+-        ${includeFace ? '<path data-preview-tile-lines class="preview-tile-lines" fill="none" stroke="#f4f2ea" hidden></path><g data-preview-active-tile class="preview-active-tile" hidden><rect data-preview-tile-edge="contrast" class="preview-tile-contrast" fill="none" stroke="#111310" stroke-width="2"></rect><rect data-preview-tile-edge="highlight" class="preview-tile-highlight" fill="none" stroke="#ffffff" stroke-width="1"></rect></g>' : ""}
+         <line data-preview-grid-line class="preview-grid-lines" x1="25" y1="0" x2="25" y2="100"></line>
+         <line data-preview-grid-line class="preview-grid-lines" x1="50" y1="0" x2="50" y2="100"></line>
+         <line data-preview-grid-line class="preview-grid-lines" x1="75" y1="0" x2="75" y2="100"></line>
+@@ -29,6 +30,10 @@ export function previewOverlayMarkup({ includeFace = false } = {}) {
+         <line data-preview-grid-line class="preview-grid-lines" x1="0" y1="50" x2="100" y2="50"></line>
+         <line data-preview-grid-line class="preview-grid-lines" x1="0" y1="75" x2="100" y2="75"></line>
+         <rect data-preview-grid-outline class="preview-grid-outline" x="0.5" y="0.5" width="99" height="99" fill="none"></rect>
++        <g data-preview-grid-quadrants fill="none" hidden>
++          <path data-preview-quadrant-outline d="${QUADRANT_PATH}" vector-effect="non-scaling-stroke"></path>
++          <path data-preview-quadrant-lines d="${QUADRANT_PATH}" vector-effect="non-scaling-stroke"></path>
++        </g>
+         <circle data-preview-grid-cursor class="preview-grid-cursor" cx="50" cy="50" r="4"></circle>
+       </svg>
+       <svg data-preview-flubber class="preview-flubber" viewBox="-1.62 -1.62 3.24 3.24" aria-hidden="true" focusable="false">
+diff --git a/experiment-planner/web/src/research/mappings.js b/experiment-planner/web/src/research/mappings.js
+index 978979d..fd276fa 100644
+--- a/experiment-planner/web/src/research/mappings.js
++++ b/experiment-planner/web/src/research/mappings.js
+@@ -131,7 +131,7 @@ export function evaluateFlubberMapping(mappingId, mapping, coordinates) {
+   return normalized.min + (normalized.max - normalized.min) * t;
+ }
+ 
+-export function evaluateFlubberMappings(mappings, coordinates) {
++export function evaluateFlubberMappings(mappings, coordinates, { mappingEnabled, fixedMappingValues } = {}) {
+   if (!mappings || typeof mappings !== "object" || Array.isArray(mappings)) {
+     throw new TypeError("Flubber mappings must be an object.");
+   }
+@@ -142,6 +142,6 @@ export function evaluateFlubberMappings(mappings, coordinates) {
+   }
+   return Object.freeze(Object.fromEntries(expected.map((id) => [
+     id,
+-    evaluateFlubberMapping(id, mappings[id], coordinates),
++    mappingEnabled?.[id] === false ? fixedMappingValues[id] : evaluateFlubberMapping(id, mappings[id], coordinates),
+   ])));
+ }
+diff --git a/experiment-planner/web/src/research/planner-recipe-assets.js b/experiment-planner/web/src/research/planner-recipe-assets.js
+index 852c3a2..4f9ea76 100644
+--- a/experiment-planner/web/src/research/planner-recipe-assets.js
++++ b/experiment-planner/web/src/research/planner-recipe-assets.js
+@@ -154,7 +154,7 @@ export async function parsePlannerRecipeV5(bytes, assets) {
+     if (snapshot.relativePath !== ref.relativePath || typeof snapshot.sourceText !== "string") throw new TypeError("Questionnaire asset closure or order mismatch.");
+     const data = encoder.encode(snapshot.sourceText);
+     if (data.length !== ref.byteLength || await sha256Hex(data) !== ref.sha256) throw new TypeError(`Questionnaire asset is missing or changed: ${ref.questionnaireId}.`);
+-    const json = readPlannerRecipeJsonBytes(data).value;
++    const json = readPlannerRecipeJsonBytes(data, { allowManifestWhitespace: false }).value;
+     const definition = ref.format === "surveyjs" ? { ...ref.metadata, surveyJson: json } : json;
+     if (definition.questionnaireId !== ref.questionnaireId || definition.language !== ref.language || definition.definitionSha256 !== ref.definitionSha256) throw new TypeError("Questionnaire reference and definition identity differ.");
+     definitions.push(definition);
+@@ -179,7 +179,7 @@ export async function parsePlannerRecipeV6(bytes, assets) {
+     if (snapshot.relativePath !== ref.relativePath || typeof snapshot.sourceText !== "string") throw new TypeError("Questionnaire asset closure or order mismatch.");
+     const data = encoder.encode(snapshot.sourceText);
+     if (data.length !== ref.byteLength || await sha256Hex(data) !== ref.sha256) throw new TypeError(`Questionnaire asset is missing or changed: ${ref.questionnaireId}.`);
+-    const json = readPlannerRecipeJsonBytes(data).value;
++    const json = readPlannerRecipeJsonBytes(data, { allowManifestWhitespace: false }).value;
+     const definition = ref.format === "surveyjs" ? { ...ref.metadata, surveyJson: json } : json;
+     if (definition.questionnaireId !== ref.questionnaireId || definition.language !== ref.language || definition.definitionSha256 !== ref.definitionSha256) throw new TypeError("Questionnaire reference and definition identity differ.");
+     definitions.push(definition);
+diff --git a/experiment-planner/web/src/research/planner-recipe-wire.js b/experiment-planner/web/src/research/planner-recipe-wire.js
+index d380d27..700a535 100644
+--- a/experiment-planner/web/src/research/planner-recipe-wire.js
++++ b/experiment-planner/web/src/research/planner-recipe-wire.js
+@@ -13,7 +13,6 @@ export const MAX_PLANNER_RECIPE_CASES = 25_000;
+ export const MAX_PLANNER_RECIPE_DEPTH = 64;
+ const CORE_KEYS = ["schema", "version", "recipeId", "presentationTarget", "policy", "segments"];
+ const HASH = /^[a-f0-9]{64}$/u;
+-const encoder = new TextEncoder();
+ 
+ export function exactRecipeObject(value, fields, label) {
+   if (!value || typeof value !== "object" || Object.getPrototypeOf(value) !== Object.prototype
+@@ -60,23 +59,39 @@ function assertDepth(text) {
+   }
+ }
+ 
++// Match the canonical tokens, including every space and escape inside strings.
++function matchesCanonicalTokens(source, canonical) {
++  let offset = 0, quoted = false, escaped = false;
++  for (let index = 0; index < source.length; index += 1) {
++    const character = source[index];
++    if (!quoted && " \t\r\n".includes(character)) continue;
++    if (character !== canonical[offset++]) return false;
++    if (escaped) escaped = false;
++    else if (quoted && character === "\\") escaped = true;
++    else if (character === '"') quoted = !quoted;
++  }
++  return offset === canonical.length;
++}
++
+ /** Syntax/canonical transport check only. The public reader must additionally
+  * validate every owner, cross-reference and reproduction hash before adoption. */
+-export function readPlannerRecipeJsonBytes(input) {
++export function readPlannerRecipeJsonBytes(input, { allowManifestWhitespace = true } = {}) {
+   if (!(input instanceof Uint8Array) || input.byteLength < 1) {
+     throw new RangeError("A Planner recipe must contain nonempty UTF-8 JSON.");
+   }
+-  const bytes = input.slice();
+-  const sourceText = new TextDecoder("utf-8", { fatal: true }).decode(bytes);
++  const sourceText = new TextDecoder("utf-8", { fatal: true, ignoreBOM: true }).decode(input.slice());
+   assertDepth(sourceText);
+   const value = parseStrictJsonDocument(sourceText);
+   assertPlannerRecipeJsonValue(value);
+-  const canonicalSourceText = `${canonicalJson(value)}\n`;
+-  const canonicalBytes = encoder.encode(canonicalSourceText);
+-  if (canonicalBytes.byteLength !== bytes.byteLength || bytes.some((byte, index) => byte !== canonicalBytes[index])) {
++  const canonical = canonicalJson(value);
++  const allowsWhitespace = allowManifestWhitespace && value?.schema === PLANNER_RECIPE_SCHEMA && value.version === 6;
++  if (allowsWhitespace) {
++    if (!matchesCanonicalTokens(sourceText, canonical)) throw new TypeError("A Planner version 6 manifest requires canonical JSON tokens.");
++  } else if (sourceText !== `${canonical}\n`) {
+     throw new TypeError("A Planner recipe requires exact canonical UTF-8 JSON with one trailing LF.");
+   }
+-  return { value, canonicalSourceText };
++  // Save receipts and unchanged copies bind the actual file bytes.
++  return { value, canonicalSourceText: sourceText };
+ }
+ 
+ /** Validate the complete root and inclusion choices before any domain work.
+diff --git a/experiment-planner/web/src/research/planner-recipe.js b/experiment-planner/web/src/research/planner-recipe.js
+index 47b3f56..ede9bae 100644
+--- a/experiment-planner/web/src/research/planner-recipe.js
++++ b/experiment-planner/web/src/research/planner-recipe.js
+@@ -7,7 +7,7 @@ import { reconstructPreparedPlannerRecipeSelectionV4 } from "./planner-recipe-re
+ import { validatePlannerRecipeStructureV4 } from "./planner-recipe-wire.js";
+ import { validateVariantDesign } from "./variant-design.js";
+ import { projectSavedVariantCatalogue, projectSupportedSavedVariantCatalogue } from "./variant-catalogue-adapter.js";
+-import { validateFeedbackContributionV2 } from "./feedback-settings.js";
++import { validateVersionedFeedbackContribution } from "./feedback-settings.js";
+ import { resolveDesktopLayoutContribution, resolveSupportedDesktopLayoutContribution } from "./desktop-layout-contribution.js";
+ import { validateXrLayoutSelection, resolveSavedXrLayoutContribution, resolveSupportedSavedXrLayoutContribution } from "./xr-layout-recipe.js";
+ import { compilePlannerQuestionnaireRoutesV1, PlannerRecipeIssue } from "./planner-recipe-questionnaires.js";
+@@ -61,7 +61,7 @@ async function prepareCore(input, version = 1) {
+   }));
+   const variantCatalogue = await owned("P3", () => (version >= 3 ? projectSupportedSavedVariantCatalogue : projectSavedVariantCatalogue)(workspace));
+   const variants = await owned("P3", () => validateVariantDesign(source.P3, variantCatalogue.library));
+-  const feedback = await owned("P5", () => validateFeedbackContributionV2(source.P5));
++  const feedback = await owned("P5", () => validateVersionedFeedbackContribution(source.P5));
+   const desktopLayout = await owned("P4", () => (version >= 3 ? resolveSupportedDesktopLayoutContribution : resolveDesktopLayoutContribution)(source.P4, { workspace, feedback }));
+   const selection = await owned("P6", () => validateXrLayoutSelection(source.P6));
+   const xrLayout = selection.status === "included" ? await owned("P6", () => (version >= 3 ? resolveSupportedSavedXrLayoutContribution : resolveSavedXrLayoutContribution)(selection.profile, {
+diff --git a/experiment-planner/web/src/research/preview-appearance.js b/experiment-planner/web/src/research/preview-appearance.js
+index 9a20f52..1ebc1cb 100644
+--- a/experiment-planner/web/src/research/preview-appearance.js
++++ b/experiment-planner/web/src/research/preview-appearance.js
+@@ -1,10 +1,31 @@
+-import { affectPaletteColor } from "../math.js";
++import { affectPaletteColor, hexToRgb, hsvToRgb, rgbToHsv } from "../math.js";
+ 
+ export const PREVIEW_GREY = "#b7b7b7";
+ export const PREVIEW_ANCHORS = Object.freeze(["up", "right", "down", "left"]);
+ export const CORNER_LABELS = Object.freeze({ up: "Upper left", right: "Upper right", down: "Lower right", left: "Lower left" });
+ export const MAX_RENDERED_HALO_PERCENT = 10000;
+ 
++export function resolveFeedbackFill(state, mode, mappedColor) {
++  const idle = Math.hypot(state.x, state.y) < 0.005;
++  const { colors, saturation, colorMappingEnabled, saturationMappingEnabled } = state;
++  if (colorMappingEnabled !== false && saturationMappingEnabled !== false) {
++    if (idle) return colors.idle;
++    return mode === "corners" ? previewPaletteColor(state.x, state.y, colors, mode, saturation) : mappedColor;
++  }
++
++  const [idleHue, idleSaturation, idleValue] = rgbToHsv(...hexToRgb(colors.idle));
++  let hue = idleHue;
++  let brightness = idleValue;
++  if (colorMappingEnabled !== false && !idle) {
++    const paletteColor = previewPaletteColor(state.x, state.y, colors, mode, 1);
++    const [paletteHue, paletteSaturation, paletteValue] = rgbToHsv(...paletteColor.match(/\d+/gu).map(Number));
++    if (paletteSaturation > 0) hue = paletteHue;
++    brightness = paletteValue;
++  }
++  const fixedSaturation = saturationMappingEnabled === false ? saturation : idleSaturation * saturation;
++  return `rgb(${hsvToRgb(hue, fixedSaturation, brightness).join(" ")})`;
++}
++
+ export function parsePreviewNumber(value, minimum = 0) {
+   if ((typeof value !== "number" && typeof value !== "string") || String(value).trim() === "") return null;
+   const number = Number(value);
+diff --git a/experiment-planner/web/src/research/preview.js b/experiment-planner/web/src/research/preview.js
+index 800773c..9aaf806 100644
+--- a/experiment-planner/web/src/research/preview.js
++++ b/experiment-planner/web/src/research/preview.js
+@@ -5,7 +5,7 @@ import {
+   createProjectionOffsets,
+ } from "../math.js";
+ import { createResponsiveFaceGeometry } from "./responsive-face.js";
+-import { previewPaletteColor, MAX_RENDERED_HALO_PERCENT } from "./preview-appearance.js";
++import { previewPaletteColor, MAX_RENDERED_HALO_PERCENT, resolveFeedbackFill } from "./preview-appearance.js";
+ import { DEFAULT_PREVIEW_TILE_COUNT, parsePreviewTileCount, previewTileGeometry, previewTileLines } from "./preview-tiles.js";
+ 
+ const profiles = createProfiles();
+@@ -62,6 +62,9 @@ function normalizedState(source = {}) {
+     displayMode: PREVIEW_MODES.has(source.displayMode) ? source.displayMode : "legacy",
+     responseMode: RESPONSE_MODES.has(source.responseMode) ? source.responseMode : "stepwise",
+     colorAnchorMode: source.colorAnchorMode === "corners" ? "corners" : "axes",
++    colorMappingEnabled: source.colorMappingEnabled !== false,
++    saturationMappingEnabled: source.saturationMappingEnabled !== false,
++    gridColor: normalizeHex(source.gridColor, null),
+     tileCount: parsePreviewTileCount(source.tileCount) ?? DEFAULT_PREVIEW_TILE_COUNT,
+     tileRows: parsePreviewTileCount(source.tileRows ?? source.tileCount) ?? DEFAULT_PREVIEW_TILE_COUNT,
+     colors: {
+@@ -144,6 +147,9 @@ export function createResearchPreview(root, options = {}) {
+   const gridSvg = stage.querySelector("[data-preview-grid]");
+   const gridLines = [...stage.querySelectorAll("[data-preview-grid-line]")];
+   const gridOutline = stage.querySelector("[data-preview-grid-outline]");
++  const gridQuadrants = stage.querySelector("[data-preview-grid-quadrants]");
++  const quadrantLines = stage.querySelector("[data-preview-quadrant-lines]");
++  const quadrantOutline = stage.querySelector("[data-preview-quadrant-outline]");
+   const gridCursor = stage.querySelector("[data-preview-grid-cursor]");
+   const flubberSvg = stage.querySelector("[data-preview-flubber]");
+   const flubberBase = stage.querySelector("[data-preview-flubber-base]");
+@@ -204,19 +210,20 @@ export function createResearchPreview(root, options = {}) {
+   }
+ 
+   function renderStatic() {
+-    const fingerprint = `${state.colorAnchorMode}:${state.colors.up}:${state.colors.down}:${state.colors.left}:${state.colors.right}`;
++    const outputMode = studio ? state.displayMode : "legacy";
++    const showColorField = outputMode === "legacy" && state.gridVisible;
++    const showQuadrants = outputMode === "grid";
++    const fingerprint = `${showColorField}:${state.colorAnchorMode}:${state.colors.up}:${state.colors.down}:${state.colors.left}:${state.colors.right}`;
+     if (fingerprint !== paletteFingerprint) {
+       paletteFingerprint = fingerprint;
+-      drawAffectField(gridCanvas, state.colors, studio ? state.colorAnchorMode : "axes");
++      if (showColorField) drawAffectField(gridCanvas, state.colors, studio ? state.colorAnchorMode : "axes");
+       if (controlCanvas instanceof HTMLCanvasElement) drawAffectField(controlCanvas, state.colors, state.colorAnchorMode);
+     }
+ 
+-    const outputMode = studio ? state.displayMode : "legacy";
+-    const gridVisible = outputMode === "grid" || (outputMode === "legacy" && state.gridVisible);
+     const flubberVisible = outputMode === "flubber" || (outputMode === "legacy" && state.flubberVisible);
+     const faceVisible = outputMode === "face";
+     const tiled = studio && state.responseMode === "stepwise";
+-    overlay.hidden = state.hideFeedback || (!gridVisible && !flubberVisible && !faceVisible);
++    overlay.hidden = state.hideFeedback || (!showColorField && !showQuadrants && !flubberVisible && !faceVisible);
+     overlay.dataset.locked = String(state.lockPosition);
+     overlay.style.setProperty("--overlay-left", `${state.position.x * 100}%`);
+     overlay.style.setProperty("--overlay-top", `${state.position.y * 100}%`);
+@@ -227,19 +234,30 @@ export function createResearchPreview(root, options = {}) {
+     overlay.style.setProperty("--cursor-color", state.colors.cursor);
+     stage.style.setProperty("--cursor-color", state.colors.cursor);
+ 
+-    setElementHidden(gridCanvas, !gridVisible);
+-    setElementHidden(gridSvg, !gridVisible);
++    setElementHidden(gridCanvas, !showColorField);
++    setElementHidden(gridSvg, !showColorField && !showQuadrants);
+     setElementHidden(flubberSvg, !flubberVisible);
+     setElementHidden(faceSvg, !faceVisible);
+     for (const line of gridLines) {
+-      setElementHidden(line, tiled);
++      setElementHidden(line, !showColorField);
+       line.style.strokeWidth = String(state.grid.lineThickness);
+     }
+-    setElementHidden(gridCursor, tiled);
+     if (gridOutline instanceof SVGElement) {
+-      setElementHidden(gridOutline, !state.grid.showOutline);
++      setElementHidden(gridOutline, !showColorField || !state.grid.showOutline);
+       gridOutline.style.strokeWidth = String(state.grid.outlineThickness);
+     }
++    setElementHidden(gridQuadrants, !showQuadrants);
++    if (showQuadrants) {
++      const { lineThickness, showOutline, outlineThickness } = state.grid;
++      const outline = showOutline ? outlineThickness : 0;
++      quadrantLines?.setAttribute("stroke", state.gridColor ?? "#ffffff");
++      quadrantLines?.setAttribute("stroke-width", String(lineThickness));
++      setElementHidden(quadrantOutline, outline === 0);
++      quadrantOutline?.setAttribute("stroke", state.colors.outline);
++      quadrantOutline?.setAttribute("stroke-width", String(lineThickness + outline * 2));
++      gridSvg.style.setProperty("--grid-stroke-inset", `${lineThickness / 2 + outline}px`);
++      gridSvg.style.setProperty("--grid-cursor-outline-width", `${outline * 2}px`);
++    }
+     gridCursor.setAttribute("cx", String(((state.x + 1) / 2) * 100));
+     gridCursor.setAttribute("cy", String((1 - (state.y + 1) / 2) * 100));
+     gridCursor.setAttribute("r", String(state.grid.cursorSize));
+@@ -267,7 +285,7 @@ export function createResearchPreview(root, options = {}) {
+       controlCursor.setAttribute("cy", String((1 - (state.y + 1) / 2) * 100));
+     }
+ 
+-    if (studio) {
++    if (studio && (tileLines.length || activeTiles.length || tileStatus)) {
+       const dimensions = `${state.tileCount}:${state.tileRows}`;
+       if (tiled && renderedTileCount !== dimensions) {
+         const path = previewTileLines(state.tileCount, state.tileRows);
+@@ -361,11 +379,10 @@ export function createResearchPreview(root, options = {}) {
+       colorSaturation: state.saturation,
+       reducedMotion: matchMedia("(prefers-reduced-motion: reduce)").matches,
+     });
+-    const idle = Math.hypot(state.x, state.y) < 0.005;
+-    const color = studio && state.colorAnchorMode === "corners"
+-      ? previewPaletteColor(state.x, state.y, state.colors, "corners", state.saturation) : rendered.color;
+-    overlay.style.setProperty("--flubber-color", idle ? state.colors.idle : color);
+-    overlay.style.setProperty("--face-color", idle ? state.colors.idle : color);
++    const colorMode = studio || !state.saturationMappingEnabled ? state.colorAnchorMode : "axes";
++    const color = resolveFeedbackFill(state, colorMode, rendered.color);
++    overlay.style.setProperty("--flubber-color", color);
++    overlay.style.setProperty("--face-color", color);
+     flubberBase.setAttribute("d", rendered.path);
+     flubberOutline.setAttribute("d", rendered.path);
+     flubberHalo.setAttribute("d", rendered.path);
+diff --git a/experiment-runner/runner.css b/experiment-runner/runner.css
+index 3d1cefe..f788c4f 100644
+--- a/experiment-runner/runner.css
++++ b/experiment-runner/runner.css
+@@ -76,9 +76,26 @@ html, body { min-width: 0; margin: 0; }
+ .runner-html-video { width: 100%; height: 100%; display: block; object-fit: contain; background: #000; }
+ .runner-presentation .run-feedback-stage { min-width: 0; min-height: 0; position: relative; background: #000; border: 0; }
+ .runner-presentation .research-preview-stage { min-height: 0; height: 100%; background: #000; border: 0; border-radius: 0; }
++.runner-presentation :is(.run-feedback-stage, .research-preview-stage):has(
++  :is([data-preview-flubber], [data-preview-grid-quadrants]):not([hidden])
++) {
++  background: transparent;
++}
+ .runner-presentation .run-stage.runner-master-layout { display: block; position: relative; }
+ .runner-master-layout > .stimulus-stage, .runner-master-layout > .run-feedback-stage { position: absolute; }
+ .runner-master-layout .preview-overlay { width: 100%; max-height: none; }
++#runner-isi-fixation {
++  position: fixed;
++  inset: 0;
++  margin: auto;
++  width: 24px;
++  height: 24px;
++  background: linear-gradient(white, white) center / 100% 2px no-repeat,
++              linear-gradient(white, white) center / 2px 100% no-repeat;
++  forced-color-adjust: none;
++  pointer-events: none;
++  z-index: 1;
++}
+ .runner-questionnaire-table { width: 100%; table-layout: fixed; border-collapse: collapse; margin: 24px 0; }
+ .runner-questionnaire-table th, .runner-questionnaire-table td { padding: 12px 6px; border-bottom: 1px solid #373a34; overflow-wrap: anywhere; text-align: center; font-size: 14px; font-weight: normal; }
+ .runner-questionnaire-table th:first-child { width: 42%; text-align: left; }
+@@ -139,7 +156,7 @@ html, body { min-width: 0; margin: 0; }
+ .runner-presentation:has(#runner-preparation:not([hidden])) { display: flex; flex-direction: column; }
+ .runner-presentation .runner-participant-page { box-sizing: border-box; width: min(100%, 210mm); margin: auto; padding: 40px 32px; }
+ #runner-questionnaire-progress, #runner-questionnaire-keyboard { position: absolute; width: 1px; height: 1px; padding: 0; overflow: hidden; clip-path: inset(50%); white-space: nowrap; }
+-#runner-questionnaire-previous, #runner-back, #runner-preparation-settings, #runner-selected-participant { display: none; }
++#runner-questionnaire-previous, #runner-back, #runner-selected-participant { display: none; }
+ #runner-questionnaire .button-row { justify-content: flex-end; margin-top: 24px; }
+ #runner-questionnaire .button-row button { min-width: 104px; }
+ #runner-questionnaire .affect-surveyjs .sd-root-modern,
+diff --git a/experiment-runner/src/app.js b/experiment-runner/src/app.js
+index 5afc0df..1808fdf 100644
+--- a/experiment-runner/src/app.js
++++ b/experiment-runner/src/app.js
+@@ -1,5 +1,5 @@
+ import { runnerMarkup } from "./view.js";
+-import { createRunnerHtmlVideoPlayer } from "./html-video-player.js";
++import { attestRunnerHtmlVideo, createRunnerHtmlVideoPlayer } from "./html-video-player.js";
+ import { plannerRecipeTransportText } from "../../experiment-planner/web/src/research/planner-recipe-transport.js";
+ import { readRunnerRecipe, resolveRunnerSelection, resolveLanguageSelectionTraversalStepV1, runnerFeedbackState, runnerLanguageTree, runnerInput, runnerMasterFeedbackState } from "./recipe.js";
+ import { NativePackageProtocolAdapter } from "../../experiment-planner/web/src/research/native-package-protocol.js";
+@@ -45,6 +45,7 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+   if (identity?.schema !== "affect-research-desktop-identity" || identity.version !== 1 || identity.program !== "runner") throw new Error("Open this interface with the Experiment Runner executable.");
+   const browserMode = identity.platform === "browser";
+   const query = (id) => root.querySelector(`#${id}`);
++  query("runner-preparation-settings").hidden = browserMode;
+   const text = (id, value) => { query(id).textContent = value; };
+   const value = (id) => query(id).value;
+   const now = () => windowObject.performance?.now?.() ?? Date.now();
+@@ -53,6 +54,7 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+   const listen = (element, event, fn, options) => { element.addEventListener(event, fn, options); listeners.push(() => element.removeEventListener(event, fn, options)); };
+   let recipe = null, workspace = null, selection = null, path = [], inputReceipt = null;
+   let preflight = null, revision = 0, regionEpoch = 0, destroyed = false, busy = false;
++  let awaitingInputTest = false;
+   let capability = null, discovery = null, recorder = null, questionnaire = null;
+   let recentExperiments = null, participantManual = false;
+   let focusAfterAction = null;
+@@ -265,6 +267,7 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+   listeners.push(subscribeAbort(requestAbort));
+   function invalidate() {
+     revision += 1; preflight = null; selection = null; inputReceipt = null;
++    awaitingInputTest = false;
+     questionnairePreview = null; validationPreview = null;
+     clearValidationPlayback();
+     text("runner-preflight", "Check the current participant, language and media before starting."); renderControls();
+@@ -590,7 +593,7 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+       query("runner-questionnaire-next").hidden = true;
+       query("runner-questionnaire-submit").hidden = Boolean(questionnaire.presenter?.usesSurveyJS);
+     } else {
+-      presentation.showPage("run");
++      presentation.showPage(step.kind === "interval" && step.durationMs > 0 ? "interval" : "run");
+       const stage = root.querySelector(".stimulus-stage"), feedback = root.querySelector(".run-feedback-stage");
+       clearMasterDesktopLayout(root);
+       applyMasterDesktopLayout(root, attempt.plan, windowObject);
+@@ -859,7 +862,7 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+       query("runner-questionnaire-next").hidden = true;
+       query("runner-questionnaire-submit").hidden = true;
+     } else {
+-      presentation.showPage("run");
++      presentation.showPage(step.kind === "interval" && step.durationMs > 0 ? "interval" : "run");
+       const stage = root.querySelector(".stimulus-stage"), feedback = root.querySelector(".run-feedback-stage");
+       clearMasterDesktopLayout(root);
+       applyMasterDesktopLayout(root, validationPreview.plan, windowObject);
+@@ -946,8 +949,8 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+     query("runner-launch").disabled ||= Boolean(recipe?.recipe && (!value("runner-variant") || recipe.recipe.presentationTarget !== "desktop-screen"));
+     query("runner-sequence-preview").disabled = busy || protocol.active || !recipe || !participantPicker.participantId;
+     query("runner-preview-language-reset").disabled = busy || protocol.active || !recipe;
+-    query("runner-prepare").disabled = busy || protocol.active || !recipe;
+-    query("runner-prepare").hidden = [2, 3, 4, 5, 6].includes(recipe?.recipe?.version);
++    query("runner-prepare").disabled = busy || protocol.active || !recipe || (awaitingInputTest && !inputReceipt);
++    query("runner-prepare").hidden = !awaitingInputTest && [2, 3, 4, 5, 6].includes(recipe?.recipe?.version);
+     for (const id of ["runner-professor", "runner-controller", "runner-remote", "runner-settings", "runner-preparation-settings", "runner-back"]) query(id).disabled = busy || protocol.active;
+     query("runner-controller").disabled ||= recorder?.active === true;
+     query("runner-check").disabled = busy || protocol.active || !recipe || !workspace?.selected || !value("runner-participant") || !path.length;
+@@ -1124,6 +1127,17 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+       const scan = await invoke("research_runner_master_rescan", { workspaceId: currentWorkspace.workspaceId, sourceText: plannerRecipeTransportText(currentRecipe) });
+       if (destroyed || generation !== revision) return;
+       if (scan.workspaceId !== currentWorkspace.workspaceId) throw new Error("Master media scan belongs to another workspace.");
++      const isCurrent = () => !destroyed && generation === revision && !abortPending;
++      for (const stimulus of scan.stimuli) {
++        if (!isCurrent()) return;
++        try {
++          await attestRunnerHtmlVideo(invoke, scan.workspaceId, stimulus, isCurrent);
++        } catch (error) {
++          if (!isCurrent()) return;
++          throw new Error(`${stimulus.displayName}: ${messageOf(error)}`, { cause: error });
++        }
++      }
++      if (!isCurrent()) return;
+       const validation = query("runner-validation").checked;
+       const preflightResponse = await invoke(validation ? "research_runner_master_validation_preflight" : "research_runner_master_preflight", { request: { workspaceId: currentWorkspace.workspaceId, sourceText: plannerRecipeTransportText(currentRecipe),
+         participantId: participantId(), selector: candidate.selector } });
+@@ -1206,7 +1220,8 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+       }
+       query("runner-questionnaire-submit").disabled=status.phase!=="questionnaire";
+     } else {
+-      clearQuestionnaire(); presentation.showPage("run");
++      clearQuestionnaire();
++      presentation.showPage(step.kind === "interval" && step.durationMs > 0 ? "interval" : "run");
+       applyMasterDesktopLayout(root,plan,windowObject);
+       const videoStep = step.kind === "video";
+       root.querySelector(".stimulus-stage").hidden=!videoStep;
+@@ -1411,7 +1426,11 @@ export async function bootRunner(root, { invoke, windowObject = window, pollMs =
+       }
+       const status = await invoke("research_input_status");
+       inputReceipt = status.receipt;
+-      if (!inputReceipt) throw new Error("The configured input needs a fresh test. Open Session settings, test all four directions, then continue.");
++      awaitingInputTest = !inputReceipt;
++      if (awaitingInputTest) {
++        focusAfterAction = query("runner-preparation-settings");
++        throw new Error("The configured input needs a fresh test. Open Session settings, test all four directions, then continue.");
++      }
+     }
+     if (abortPending) return;
+     const participant = ![2, 3, 4, 5, 6].includes(recipe.recipe?.version) && disposition === "new-attempt" ? participantRecord() : null;
+diff --git a/experiment-runner/src/html-video-player.js b/experiment-runner/src/html-video-player.js
+index dd21ccc..56e97cd 100644
+--- a/experiment-runner/src/html-video-player.js
++++ b/experiment-runner/src/html-video-player.js
+@@ -1,6 +1,51 @@
++import { probeVideoElement } from "../../experiment-planner/web/src/research/workspace.js";
++
+ const READY_TIMEOUT_MS = 15000;
+ const START_TIMEOUT_MS = 15000;
+ 
++export async function attestRunnerHtmlVideo(invoke, workspaceId, stimulus, isCurrent) {
++  const { workspaceFileId, sha256, byteLength, mimeType } = stimulus;
++  const identity = { workspaceId, workspaceFileId, sha256, byteLength, mimeType };
++  const { mediaGrantId, mediaUrl } = await invoke("research_workspace_media_url", identity);
++  const attestation = { ...identity, mediaGrantId, decodeBackend: "webviewVideoFrameCallback" };
++  const video = document.createElement("video");
++  let deadline;
++  let attested = false;
++  try {
++    if (!isCurrent()) return;
++    video.src = mediaUrl;
++    const probe = await probeVideoElement(video);
++    if (!isCurrent()) return;
++    video.currentTime = 0;
++    await Promise.race([video.play(), new Promise((_, reject) => {
++      deadline = setTimeout(() => reject(new Error("Muted video playback did not start.")), START_TIMEOUT_MS);
++    })]);
++    clearTimeout(deadline);
++    const started = performance.now();
++    await new Promise(resolve => setTimeout(resolve, 80));
++    video.pause();
++    if (!isCurrent()) return;
++    await invoke("research_attest_workspace_decode", { attestation: {
++      ...attestation,
++      attestationKind: "attestRepresentativeFramesV1",
++      observedDurationMs: probe.durationSeconds * 1_000,
++      videoWidth: probe.videoWidth,
++      videoHeight: probe.videoHeight,
++      mutedPlaybackMs: performance.now() - started,
++      decodedPositionsMs: probe.decodedPositionsSeconds.map(position => position * 1_000),
++    } });
++    attested = true;
++  } finally {
++    clearTimeout(deadline);
++    video.pause();
++    video.removeAttribute("src");
++    video.load();
++    if (!attested) await invoke("research_attest_workspace_decode", {
++      attestation: { ...attestation, attestationKind: "revokeGrant" },
++    }).catch(() => {});
++  }
++}
++
+ const mediaErrorMessage = (video) => {
+   const code = video.error?.code;
+   return code ? `HTML video decode failed (${code}).` : "HTML video decode failed.";
+diff --git a/experiment-runner/src/presentation.js b/experiment-runner/src/presentation.js
+index 873e7a7..341222d 100644
+--- a/experiment-runner/src/presentation.js
++++ b/experiment-runner/src/presentation.js
+@@ -6,10 +6,12 @@ export function createRunnerPresentation(root, { invoke, windowObject, isActive
+   let entering = false;
+   const paint = () => new Promise(resolve => windowObject.requestAnimationFrame(() => windowObject.requestAnimationFrame(resolve)));
+   function showPage(page) {
++    const showRunStage = page === "run" || page === "interval";
+     query("runner-preparation").hidden = page !== "preparation";
+-    query("runner-stage").hidden = page !== "run";
++    query("runner-stage").hidden = !showRunStage;
++    query("runner-isi-fixation").hidden = page !== "interval";
+     query("runner-questionnaire").hidden = page !== "questionnaire";
+-    query("runner-session-menu").hidden = page !== "run";
++    query("runner-session-menu").hidden = !showRunStage;
+   }
+   function launcher() {
+     presenting = false;
+diff --git a/experiment-runner/src/recipe.js b/experiment-runner/src/recipe.js
+index 1e5aaf3..fd64da2 100644
+--- a/experiment-runner/src/recipe.js
++++ b/experiment-runner/src/recipe.js
+@@ -50,7 +50,7 @@ export async function resolveRunnerSelection(receipt, participantId, languageSel
+ 
+ /** Complete P5 renderer projection. P4 supplies the overlay box independently. */
+ export function runnerMasterFeedbackState(feedback, x = 0, y = 0) {
+-  const mapped = evaluateFlubberMappings(feedback.mappings, { x, y });
++  const mapped = evaluateFlubberMappings(feedback.mappings, { x, y }, feedback);
+   return {
+     x, y, gridVisible: feedback.visual.gridEnabled, flubberVisible: feedback.visual.flubberEnabled, hideFeedback: feedback.visual.hideFeedback,
+     sizePercent: 100, position: { x: 0.5, y: 0.5 }, lockPosition: true,
+@@ -58,6 +58,9 @@ export function runnerMasterFeedbackState(feedback, x = 0, y = 0) {
+     displayMode: feedback.presentation.renderer === "procedural-face" ? "face" : feedback.presentation.renderer,
+     responseMode: feedback.response.mode, tileCount: feedback.response.grid.columns, tileRows: feedback.response.grid.rows,
+     colorAnchorMode: feedback.presentation.colorAnchors,
++    colorMappingEnabled: feedback.mappingEnabled?.color !== false,
++    saturationMappingEnabled: feedback.mappingEnabled?.saturation !== false,
++    gridColor: feedback.gridColor ?? null,
+     colors: { ...feedback.visual.colors }, grid: { ...feedback.visual.grid },
+     flubber: { ...feedback.visual.flubber, haloSizePercent: feedback.presentation.halo.widthPercent,
+       haloGradient: feedback.presentation.halo.gradient, haloSteepness: feedback.presentation.halo.steepness },
+diff --git a/experiment-runner/src/view.js b/experiment-runner/src/view.js
+index 9b7f462..ff5a993 100644
+--- a/experiment-runner/src/view.js
++++ b/experiment-runner/src/view.js
+@@ -52,10 +52,11 @@ export function runnerMarkup() {
+           </div><p>Names are used to derive a two-character participant code, then cleared before acquisition.</p></fieldset>
+           <button id="runner-prepare" class="primary-action">Continue</button>
+         </div>
+-        <button id="runner-back" class="runner-text-button">Back to launcher</button><button id="runner-preparation-settings" class="runner-text-button">Session settings</button>
++        <button id="runner-back" class="runner-text-button">Back to launcher</button><button id="runner-preparation-settings" class="runner-text-button" aria-haspopup="dialog">Session settings</button>
+       </section>
+       <section id="runner-stage" class="run-stage" hidden><section class="stimulus-stage" aria-label="Video"><div id="run-native-video-host" class="native-video-host" hidden></div><p id="run-stimulus-placeholder"></p></section>
+-        <aside class="run-feedback-stage" aria-label="Recipe feedback"><div class="research-preview-stage" data-preview-variant="run">${previewOverlayMarkup()}</div><p id="runner-feedback-label" hidden>Feedback follows the recipe</p></aside></section>
++        <aside class="run-feedback-stage" aria-label="Recipe feedback"><div class="research-preview-stage" data-preview-variant="run">${previewOverlayMarkup()}</div><p id="runner-feedback-label" hidden>Feedback follows the recipe</p></aside>
++        <div id="runner-isi-fixation" aria-hidden="true" hidden></div></section>
+       <section id="runner-questionnaire" class="runner-participant-page" hidden><h2 id="runner-questionnaire-title"></h2><p id="runner-questionnaire-instructions"></p><p id="runner-questionnaire-progress"></p><p id="runner-questionnaire-keyboard"></p><form id="runner-questionnaire-form" aria-describedby="runner-questionnaire-keyboard"><div id="runner-questionnaire-items"></div><div class="button-row"><button type="button" id="runner-questionnaire-previous">Previous</button><button type="button" id="runner-questionnaire-next">Next</button><button type="submit" id="runner-questionnaire-submit" class="primary-action">Submit responses</button></div></form></section>
+       <button id="runner-session-menu" class="runner-session-menu" aria-haspopup="dialog" hidden>Session controls</button>
+     </main>
+diff --git a/native/Cargo.lock b/native/Cargo.lock
+index a575f53..d067690 100644
+--- a/native/Cargo.lock
++++ b/native/Cargo.lock
+@@ -25,6 +25,7 @@ dependencies = [
+  "tauri-build",
+  "tauri-plugin-dialog",
+  "tauri-plugin-opener",
++ "tauri-runtime-wry",
+  "time",
+  "unicode-normalization",
+  "unicode-segmentation",
+diff --git a/native/Cargo.toml b/native/Cargo.toml
+index 401522e..a274c53 100644
+--- a/native/Cargo.toml
++++ b/native/Cargo.toml
+@@ -47,6 +47,8 @@ zmij = "1"
+ # Windows-only, input-only backend. Force feedback is disabled at construction;
+ # the application never exposes device identity or output authority.
+ gilrs = { version = "0.11.2", default-features = false, features = ["xinput"] }
++# The existing Tauri backend delivers Windows Raw Input before frontend dispatch.
++tauri-runtime-wry = "=2.11.4"
+ 
+ [features]
+ default = ["lsl-streaming", "native-acquisition-windows"]
+diff --git a/native/src/lib.rs b/native/src/lib.rs
+index 6dc5d0d..5aa8d68 100644
+--- a/native/src/lib.rs
++++ b/native/src/lib.rs
+@@ -51,6 +51,8 @@ mod research_video_geometry;
+ mod research_workspace;
+ pub mod research_workspace_contribution;
+ pub mod research_xr_layout;
++#[cfg(target_os = "windows")]
++mod windows_runner_arrows;
+ 
+ use research_desktop::DesktopRole;
+ use research_input::ResearchInputService;
+@@ -326,6 +328,11 @@ fn launch(
+             // Setup remains operable when the safe hook cannot start. Capability
+             // reporting and every test/Start command then fail closed.
+             let input = Arc::new(input_service_for_platform(NATIVE_ACQUISITION_SUPPORTED));
++            #[cfg(target_os = "windows")]
++            if role == DesktopRole::Runner && NATIVE_ACQUISITION_SUPPORTED {
++                input.enable_raw_arrows();
++                app.wry_plugin(windows_runner_arrows::RunnerArrows(Arc::clone(&input)));
++            }
+             let focused = app
+                 .get_webview_window("research")
+                 .and_then(|window| window.is_focused().ok())
+@@ -521,6 +528,7 @@ fn launch(
+             research_commands::research_runner_previous_experiment,
+             research_commands::research_runner_recent_experiments,
+             research_commands::research_workspace_media_url,
++            research_commands::research_attest_workspace_decode,
+             research_commands::research_storage_readiness,
+             research_commands::research_lsl_readiness,
+         ]),
+diff --git a/native/src/research_commands.rs b/native/src/research_commands.rs
+index 9cecbc0..c1598d3 100644
+--- a/native/src/research_commands.rs
++++ b/native/src/research_commands.rs
+@@ -554,22 +554,16 @@ pub fn research_input_set_region(
+ }
+ 
+ #[tauri::command]
+-pub fn research_input_begin_test(
++pub async fn research_input_begin_test(
+     window: WebviewWindow,
+     input: State<'_, Arc<ResearchInputService>>,
+     binding: InputBindingV1,
+ ) -> ResearchResult<NativeInputStatus> {
+     authorize(&window)?;
+-    // Reconcile startup/WebView focus before granting a test. The native
+-    // window query is authoritative; the renderer cannot assert focus.
+-    let focused = window.is_focused().map_err(CommandError::io)?;
+-    input.set_window_focused(focused);
+-    if !focused {
+-        return Err(CommandError::forbidden(
+-            "Focus the experiment window before testing input.",
+-        ));
+-    }
+-    input.begin_test(binding)
++    let input = Arc::clone(&input);
++    tauri::async_runtime::spawn_blocking(move || input.begin_test(binding))
++        .await
++        .map_err(CommandError::io)?
+ }
+ 
+ #[tauri::command]
+@@ -1196,13 +1190,20 @@ pub fn research_workspace_media_url(
+ }
+ 
+ #[tauri::command]
+-pub fn research_attest_workspace_decode(
++pub async fn research_attest_workspace_decode(
+     window: WebviewWindow,
+     workspace: State<'_, Arc<WorkspaceService>>,
++    runtime: State<'_, Arc<crate::research_native_protocol::runtime::PackageProtocolRuntime>>,
+     attestation: DecodeAttestationRequest,
+ ) -> ResearchResult<ScannedStimulusSummary> {
+     authorize(&window)?;
+-    workspace.attest_workspace_decode(attestation)
++    let workspace = Arc::clone(&workspace);
++    let runtime = Arc::clone(&runtime);
++    tauri::async_runtime::spawn_blocking(move || {
++        runtime.while_idle(|| workspace.attest_workspace_decode(attestation))
++    })
++    .await
++    .map_err(CommandError::io)?
+ }
+ 
+ #[tauri::command]
+diff --git a/native/src/research_feedback.rs b/native/src/research_feedback.rs
+index 29d3cce..d4f1603 100644
+--- a/native/src/research_feedback.rs
++++ b/native/src/research_feedback.rs
+@@ -3,7 +3,7 @@ use crate::research_error::{CommandError, ResearchResult};
+ use crate::research_experiment_package::deserialize_u32_integer;
+ use serde::{Deserialize, Serialize};
+ 
+-/// Complete Planner feedback authoring. It does not enable an acquisition adapter.
++/// Shared Planner feedback shape for P5 v2 and v3.
+ #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+ #[serde(rename_all = "camelCase", deny_unknown_fields)]
+ pub struct FeedbackContributionV2 {
+@@ -15,6 +15,53 @@ pub struct FeedbackContributionV2 {
+     pub mappings: FlubberMappingsV1,
+     pub presentation: FeedbackPresentationV2,
+     pub response: FeedbackResponseV2,
++    #[serde(
++        default,
++        skip_serializing_if = "Option::is_none",
++        deserialize_with = "read_present"
++    )]
++    pub grid_color: Option<String>,
++    #[serde(
++        default,
++        skip_serializing_if = "Option::is_none",
++        deserialize_with = "read_present"
++    )]
++    mapping_enabled: Option<MappingEnabled>,
++    #[serde(
++        default,
++        skip_serializing_if = "Option::is_none",
++        deserialize_with = "read_present"
++    )]
++    fixed_mapping_values: Option<MappingValues>,
++}
++
++fn read_present<'de, D: serde::Deserializer<'de>, T: Deserialize<'de>>(
++    value: D,
++) -> Result<Option<T>, D::Error> {
++    T::deserialize(value).map(Some)
++}
++
++#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
++#[serde(rename_all = "camelCase", deny_unknown_fields)]
++struct MappingEnabled {
++    oscillation_frequency: bool,
++    edge_smoothness: bool,
++    projection_amplitude: bool,
++    pulse_synchrony: bool,
++    wave_size_variation: bool,
++    color: bool,
++    saturation: bool,
++}
++
++#[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
++#[serde(rename_all = "camelCase", deny_unknown_fields)]
++pub(crate) struct MappingValues {
++    pub(crate) oscillation_frequency: f64,
++    pub(crate) edge_smoothness: f64,
++    pub(crate) projection_amplitude: f64,
++    pub(crate) pulse_synchrony: f64,
++    pub(crate) wave_size_variation: f64,
++    pub(crate) saturation: f64,
+ }
+ 
+ #[derive(Debug, Clone, Serialize, Deserialize, PartialEq)]
+@@ -132,12 +179,90 @@ fn label(value: &str) -> ResearchResult<()> {
+ }
+ 
+ impl FeedbackContributionV2 {
++    pub(crate) fn mapping_values(&self, x: f64, y: f64) -> MappingValues {
++        let mappings = &self.mappings;
++        let mut values = MappingValues {
++            oscillation_frequency: mappings.oscillation_frequency.evaluate(x, y),
++            edge_smoothness: mappings.edge_smoothness.evaluate(x, y),
++            projection_amplitude: mappings.projection_amplitude.evaluate(x, y),
++            pulse_synchrony: mappings.pulse_synchrony.evaluate(x, y),
++            wave_size_variation: mappings.wave_size_variation.evaluate(x, y),
++            saturation: mappings.saturation.evaluate(x, y),
++        };
++        if let (Some(enabled), Some(fixed)) = (&self.mapping_enabled, &self.fixed_mapping_values) {
++            for (active, output, fixed) in [
++                (
++                    enabled.oscillation_frequency,
++                    &mut values.oscillation_frequency,
++                    fixed.oscillation_frequency,
++                ),
++                (
++                    enabled.edge_smoothness,
++                    &mut values.edge_smoothness,
++                    fixed.edge_smoothness,
++                ),
++                (
++                    enabled.projection_amplitude,
++                    &mut values.projection_amplitude,
++                    fixed.projection_amplitude,
++                ),
++                (
++                    enabled.pulse_synchrony,
++                    &mut values.pulse_synchrony,
++                    fixed.pulse_synchrony,
++                ),
++                (
++                    enabled.wave_size_variation,
++                    &mut values.wave_size_variation,
++                    fixed.wave_size_variation,
++                ),
++                (enabled.saturation, &mut values.saturation, fixed.saturation),
++            ] {
++                if !active {
++                    *output = fixed;
++                }
++            }
++        }
++        values
++    }
++
+     /// Normalizes only the unchanged legacy components just as their v1 readers do.
+     /// Every successor field is explicit: never initialize or clamp while reading.
+     pub fn normalize_and_validate(&mut self) -> ResearchResult<()> {
+-        if self.schema != "affect-research-feedback" || self.version != 2 {
++        if self.schema != "affect-research-feedback"
++            || !matches!(
++                (
++                    self.version,
++                    self.grid_color.as_ref(),
++                    self.mapping_enabled.as_ref(),
++                    self.fixed_mapping_values.as_ref()
++                ),
++                (2, None, None, None) | (3, Some(_), None, None) | (4, Some(_), Some(_), Some(_))
++            )
++        {
+             return Err(invalid("Unsupported feedback settings schema or version."));
+         }
++        if let Some(color) = &mut self.grid_color {
++            if color.len() != 7
++                || !color.starts_with('#')
++                || !color[1..].bytes().all(|byte| byte.is_ascii_hexdigit())
++            {
++                return Err(invalid("Grid color must be a six-digit hex color."));
++            }
++            color.make_ascii_lowercase();
++        }
++        if let Some(values) = &self.fixed_mapping_values {
++            range(values.oscillation_frequency, 0.0, 10.0)?;
++            for value in [
++                values.edge_smoothness,
++                values.projection_amplitude,
++                values.pulse_synchrony,
++                values.wave_size_variation,
++                values.saturation,
++            ] {
++                range(value, 0.0, 1.0)?;
++            }
++        }
+         self.input.normalize_and_validate()?;
+         self.visual.normalize_and_validate()?;
+         for (mapping, maximum) in [
+@@ -167,11 +292,14 @@ impl FeedbackContributionV2 {
+                 ));
+             }
+         }
+-        if !(250..=15000).contains(&self.response.full_span_duration_ms)
+-            || !(500..=5000).contains(&self.response.repeat_delay_ms)
+-        {
++        if !(250..=15000).contains(&self.response.full_span_duration_ms) {
++            return Err(invalid(
++                "Full-span duration must be from 250 to 15000 milliseconds.",
++            ));
++        }
++        if !(5..=5000).contains(&self.response.repeat_delay_ms) {
+             return Err(invalid(
+-                "Feedback response duration is outside its declared millisecond range.",
++                "Repeat interval must be from 5 to 5000 milliseconds.",
+             ));
+         }
+         Ok(())
+@@ -226,11 +354,18 @@ pub fn resolve_feedback_envelope_v2(
+     visual.grid_enabled = value.presentation.renderer == FeedbackRendererV2::Grid;
+     visual.flubber_enabled = value.presentation.renderer == FeedbackRendererV2::Flubber;
+     let flubber = if visual.flubber_enabled && !visual.hide_feedback {
+-        let shape = (1.0
+-            + value.mappings.projection_amplitude.max
+-                * (1.0 + value.mappings.wave_size_variation.max)
+-            + 0.0001)
+-            / 3.24;
++        let mut amplitude = value.mappings.projection_amplitude.max;
++        let mut variation = value.mappings.wave_size_variation.max;
++        if let (Some(enabled), Some(fixed)) = (&value.mapping_enabled, &value.fixed_mapping_values)
++        {
++            if !enabled.projection_amplitude {
++                amplitude = fixed.projection_amplitude;
++            }
++            if !enabled.wave_size_variation {
++                variation = fixed.wave_size_variation;
++            }
++        }
++        let shape = (1.0 + amplitude * (1.0 + variation) + 0.0001) / 3.24;
+         let outline = if visual.flubber.show_outline {
+             visual.flubber.outline_thickness
+         } else {
+@@ -294,8 +429,12 @@ pub fn resolve_feedback_envelope_v2(
+     if !half_extent_css_px.is_finite() {
+         return Err(invalid("Feedback extent exceeds the finite range."));
+     }
+-    let key = serde_json::json!({ "algorithmVersion": "feedback-envelope-v2", "visual": visual,
++    let mut key = serde_json::json!({ "algorithmVersion": "feedback-envelope-v2", "visual": visual,
+         "mappings": value.mappings, "presentation": value.presentation, "response": value.response });
++    if let (Some(enabled), Some(fixed)) = (&value.mapping_enabled, &value.fixed_mapping_values) {
++        key["mappingEnabled"] = serde_json::json!(enabled);
++        key["fixedMappingValues"] = serde_json::json!(fixed);
++    }
+     Ok(FeedbackEnvelopeV2 {
+         algorithm_version: "feedback-envelope-v2".into(),
+         origin: "design-centre".into(),
+@@ -327,6 +466,33 @@ mod tests {
+             })
+             .is_ok()
+     }
++
++    #[test]
++    fn feedback_v3_grid_color_is_explicit_and_versioned() {
++        let legacy = fixture();
++        let old: FeedbackContributionV2 = serde_json::from_value(legacy.clone()).unwrap();
++        assert!(serde_json::to_value(old)
++            .unwrap()
++            .get("gridColor")
++            .is_none());
++        let mut colored = legacy;
++        colored["gridColor"] = json!("#6495ed");
++        assert!(!accepts(colored.clone()));
++        colored["version"] = json!(3);
++        let feedback: FeedbackContributionV2 = serde_json::from_value(colored.clone()).unwrap();
++        feedback.validate().unwrap();
++        assert_eq!(
++            serde_json::to_value(feedback).unwrap()["gridColor"],
++            colored["gridColor"]
++        );
++        for bad in [Value::Null, json!("red"), json!("#abc"), json!(123)] {
++            let mut invalid = colored.clone();
++            invalid["gridColor"] = bad;
++            assert!(!accepts(invalid));
++        }
++        colored.as_object_mut().unwrap().remove("gridColor");
++        assert!(!accepts(colored));
++    }
+     #[test]
+     fn feedback_v2_shared_canonical_fixture_and_renderers() {
+         let source = fixture();
+@@ -344,6 +510,17 @@ mod tests {
+         }
+     }
+ 
++    #[test]
++    fn feedback_v2_preserves_planner_repeat_intervals() {
++        for repeat_delay_ms in [5, 70, 3000, 3001, 5000] {
++            let mut value = fixture();
++            value["response"]["repeatDelayMs"] = json!(repeat_delay_ms);
++            let feedback: FeedbackContributionV2 = serde_json::from_value(value).unwrap();
++            feedback.validate().unwrap();
++            assert_eq!(feedback.response.repeat_delay_ms, repeat_delay_ms);
++        }
++    }
++
+     #[test]
+     fn feedback_v2_js_rust_full_envelope_parity() {
+         let cases: Value = serde_json::from_str(include_str!(
+@@ -409,7 +586,8 @@ mod tests {
+             ("/response/grid/columns", json!(20)),
+             ("/response/grid/rows", json!(2003)),
+             ("/response/fullSpanDurationMs", json!(250.5)),
+-            ("/response/repeatDelayMs", json!(499)),
++            ("/response/repeatDelayMs", json!(4)),
++            ("/response/repeatDelayMs", json!(5001)),
+             ("/response/holdRule", json!("osRepeat")),
+             ("/presentation/labels/axes/up", json!(" x ")),
+             ("/presentation/labels/corners/left", json!("x\ny")),
+@@ -420,4 +598,41 @@ mod tests {
+             assert!(!accepts(value), "{pointer}");
+         }
+     }
++
++    #[test]
++    fn feedback_v4_bounds_use_the_chosen_value_and_validate_its_range() {
++        let mut source = fixture();
++        source["version"] = json!(4);
++        source["gridColor"] = json!("#ffffff");
++        source["visual"]["hideFeedback"] = json!(false);
++        source["presentation"]["renderer"] = json!("flubber");
++        source["presentation"]["halo"]["gradient"] = json!(false);
++        source["mappingEnabled"] = json!({
++            "oscillationFrequency": true, "edgeSmoothness": true, "projectionAmplitude": false,
++            "pulseSynchrony": true, "waveSizeVariation": false, "color": true, "saturation": false
++        });
++        source["fixedMappingValues"] = json!({
++            "oscillationFrequency": 0.0, "edgeSmoothness": 0.5, "projectionAmplitude": 0.7,
++            "pulseSynchrony": 0.3, "waveSizeVariation": 0.2, "saturation": 0.4
++        });
++        let feedback: FeedbackContributionV2 = serde_json::from_value(source.clone()).unwrap();
++        let bounds = resolve_feedback_envelope_v2(&feedback, 200.0).unwrap();
++        let first = feedback.mapping_values(-1.0, -1.0);
++        let last = feedback.mapping_values(1.0, 1.0);
++        assert_eq!(first.saturation, 0.4);
++        assert_eq!(last.saturation, 0.4);
++        assert_eq!(last.projection_amplitude, 0.7);
++        assert_ne!(first.oscillation_frequency, last.oscillation_frequency);
++        let expected = (1.0 + 0.7 * 1.2 + 0.0001) / 3.24;
++        assert!((bounds.flubber.unwrap().half_extent_at_unit_width - expected).abs() < 1e-10);
++        assert_eq!(
++            serde_json::to_value(feedback).unwrap()["mappingEnabled"],
++            source["mappingEnabled"]
++        );
++        source["fixedMappingValues"]["saturation"] = json!(1.01);
++        let mut invalid: FeedbackContributionV2 = serde_json::from_value(source.clone()).unwrap();
++        assert!(invalid.normalize_and_validate().is_err());
++        source["mappingEnabled"]["color"] = serde_json::Value::Null;
++        assert!(serde_json::from_value::<FeedbackContributionV2>(source).is_err());
++    }
+ }
+diff --git a/native/src/research_input.rs b/native/src/research_input.rs
+index 0f52744..4f7416e 100644
+--- a/native/src/research_input.rs
++++ b/native/src/research_input.rs
+@@ -7,7 +7,7 @@ use crate::research_gamepad::{GamepadBackend, GamepadInputEvent};
+ use monio::{Button, Event, EventType, Hook, ScrollDirection};
+ use serde::{Deserialize, Serialize};
+ use std::collections::{HashMap, HashSet};
+-use std::sync::{Arc, Mutex, MutexGuard};
++use std::sync::{mpsc, Arc, Mutex, MutexGuard};
+ use std::time::{Duration, Instant, SystemTime, UNIX_EPOCH};
+ use uuid::Uuid;
+ 
+@@ -27,6 +27,7 @@ type NativeEventToken = (DigitalInputTokenV1, bool, bool, Option<(f64, f64)>);
+ /// `ResearchInputService`; it may only hand the update to its downstream mailbox.
+ pub struct ResearchInputService {
+     hook: Option<Hook>,
++    hook_lifecycle: Mutex<()>,
+     gamepad: Option<GamepadBackend>,
+     dispatch_gate: Arc<Mutex<()>>,
+     state: Arc<Mutex<InputServiceState>>,
+@@ -262,6 +263,7 @@ struct InputServiceState {
+     runner_abort_sink: Option<RunnerAbortSink>,
+     escape_held: bool,
+     window_focused: bool,
++    raw_arrows_enabled: bool,
+     pointer_backend_ready: bool,
+     gamepad_backend_ready: bool,
+ }
+@@ -293,6 +295,7 @@ impl Default for InputServiceState {
+             runner_abort_sink: None,
+             escape_held: false,
+             window_focused: false,
++            raw_arrows_enabled: false,
+             pointer_backend_ready: false,
+             gamepad_backend_ready: false,
+         }
+@@ -300,19 +303,42 @@ impl Default for InputServiceState {
+ }
+ 
+ impl ResearchInputService {
++    #[cfg(any(target_os = "windows", test))]
++    pub(crate) fn enable_raw_arrows(&self) {
++        lock(&self.state).raw_arrows_enabled = true;
++    }
++
++    #[cfg(any(target_os = "windows", test))]
++    pub(crate) fn observe_raw_arrow(&self, code: &str, pressed: bool) {
++        let captured_at = Instant::now();
++        let _dispatch = lock(&self.dispatch_gate);
++        let sink_and_input = {
++            let mut state = lock(&self.state);
++            if !uses_raw_arrows(&state) {
++                return;
++            }
++            let token = DigitalInputTokenV1::Keyboard {
++                code: code.to_owned(),
++            };
++            if !state.window_focused {
++                if !pressed {
++                    state.held.remove(&token.signature());
++                }
++                return;
++            }
++            let observed_at = ordered_observed_at(&mut state, captured_at);
++            process_digital_locked(&mut state, token, pressed, false, observed_at)
++        };
++        if let Some((sink, input)) = sink_and_input {
++            dispatch_input(&sink, input);
++        }
++    }
++
+     pub fn start() -> ResearchResult<Self> {
+         let state = Arc::new(Mutex::new(InputServiceState::default()));
+         let dispatch_gate = Arc::new(Mutex::new(()));
+-        let callback_state = Arc::clone(&state);
+-        let callback_gate = Arc::clone(&dispatch_gate);
+         let hook = Hook::new();
+-        hook.run_async(move |event: &Event| process_event(&callback_state, &callback_gate, event))
+-            .map_err(|_| {
+-                CommandError::new(
+-                    "native_input_unavailable",
+-                    "The safe native keyboard and mouse input authority could not start.",
+-                )
+-            })?;
++        drop(start_listen_hook(&hook, &state, &dispatch_gate)?);
+         let gamepad_state = Arc::clone(&state);
+         let gamepad_gate = Arc::clone(&dispatch_gate);
+         let gamepad = GamepadBackend::start(Arc::new(move |event| {
+@@ -326,6 +352,7 @@ impl ResearchInputService {
+         }
+         Ok(Self {
+             hook: Some(hook),
++            hook_lifecycle: Mutex::new(()),
+             gamepad,
+             dispatch_gate,
+             state,
+@@ -337,6 +364,7 @@ impl ResearchInputService {
+     pub fn unavailable() -> Self {
+         Self {
+             hook: None,
++            hook_lifecycle: Mutex::new(()),
+             gamepad: None,
+             dispatch_gate: Arc::new(Mutex::new(())),
+             state: Arc::new(Mutex::new(InputServiceState::default())),
+@@ -355,6 +383,7 @@ impl ResearchInputService {
+         };
+         Self {
+             hook: None,
++            hook_lifecycle: Mutex::new(()),
+             gamepad: None,
+             dispatch_gate: Arc::new(Mutex::new(())),
+             state: Arc::new(Mutex::new(state)),
+@@ -622,24 +651,35 @@ impl ResearchInputService {
+     }
+ 
+     pub fn begin_test(&self, binding: InputBindingV1) -> ResearchResult<NativeInputStatus> {
+-        let (binding, binding_sha256) = self.normalize_supported_binding(binding)?;
++        let _lifecycle = lock(&self.hook_lifecycle);
++        let (binding, binding_sha256) = normalize_supported_binding(
++            binding,
++            self.hook.is_some() || self.test_backend,
++            self.gamepad_backend_ready(),
++        )?;
+         let uses_gamepad = binding_uses_gamepad(&binding);
++        if let Some(hook) = self.hook.as_ref().filter(|_| binding_uses_hook(&binding)) {
++            {
++                let _dispatch = lock(&self.dispatch_gate);
++                let mut state = lock(&self.state);
++                validate_test_setup(&state, &binding)?;
++                state.phase = NativeInputPhase::Idle;
++                state.device_epoch = state.device_epoch.saturating_add(1);
++                state.last_input = None;
++                invalidate_test(&mut state);
++                clear_held(&mut state);
++            }
++            // Windows can remove a timed-out listener while its thread is still running.
++            if hook.is_running() {
++                hook.stop().map_err(|_| listen_hook_unavailable())?;
++            }
++            start_listen_hook(hook, &self.state, &self.dispatch_gate)?
++                .recv_timeout(Duration::from_secs(2))
++                .map_err(|_| listen_hook_unavailable())?;
++        }
+         let _dispatch = lock(&self.dispatch_gate);
+         let mut state = lock(&self.state);
+-        if matches!(
+-            state.phase,
+-            NativeInputPhase::Running | NativeInputPhase::RunPrepared
+-        ) {
+-            return Err(CommandError::run_active());
+-        }
+-        if binding_requires_region(&binding)
+-            && !state.regions.contains_key(&InputRegionPurpose::SetupTest)
+-        {
+-            return Err(CommandError::new(
+-                "native_input_region_required",
+-                "Register the visible Setup input-test region before testing mouse or wheel input.",
+-            ));
+-        }
++        validate_test_setup(&state, &binding)?;
+         state.phase = NativeInputPhase::Testing;
+         state.binding = Some(binding);
+         state.binding_sha256 = Some(binding_sha256);
+@@ -659,6 +699,7 @@ impl ResearchInputService {
+         binding: InputBindingV1,
+         direction: DirectionV1,
+     ) -> ResearchResult<NativeInputStatus> {
++        let _lifecycle = lock(&self.hook_lifecycle);
+         let (binding, binding_sha256) = self.normalize_supported_binding(binding)?;
+         if binding.kind != InputKindV1::Digital {
+             return Err(CommandError::invalid_contract(
+@@ -695,6 +736,7 @@ impl ResearchInputService {
+     }
+ 
+     pub fn cancel_setup(&self) -> NativeInputStatus {
++        let _lifecycle = lock(&self.hook_lifecycle);
+         let _dispatch = lock(&self.dispatch_gate);
+         let mut state = lock(&self.state);
+         if !matches!(
+@@ -742,6 +784,7 @@ impl ResearchInputService {
+         receipt_id: &str,
+         on_input: impl Fn(NativeInputUpdate) + Send + Sync + 'static,
+     ) -> ResearchResult<String> {
++        let _lifecycle = lock(&self.hook_lifecycle);
+         let (binding, binding_sha256) = self.normalize_supported_binding(binding)?;
+         if Uuid::parse_str(receipt_id).is_err() {
+             return Err(CommandError::invalid_contract(
+@@ -835,6 +878,7 @@ impl ResearchInputService {
+     }
+ 
+     pub fn shutdown(&self) {
++        let _lifecycle = lock(&self.hook_lifecycle);
+         {
+             let _dispatch = lock(&self.dispatch_gate);
+             let mut state = lock(&self.state);
+@@ -972,17 +1016,7 @@ fn normalize_supported_binding(
+     gamepad_backend_ready: bool,
+ ) -> ResearchResult<(InputBindingV1, String)> {
+     binding.normalize_and_validate()?;
+-    let contains_pointer_input = binding.kind == InputKindV1::Absolute
+-        || binding.directions.as_ref().is_some_and(|directions| {
+-            direction_tokens(directions).into_iter().any(|token| {
+-                matches!(
+-                    token,
+-                    DigitalInputTokenV1::Keyboard { .. }
+-                        | DigitalInputTokenV1::MouseButton { .. }
+-                        | DigitalInputTokenV1::Wheel { .. }
+-                )
+-            })
+-        });
++    let contains_pointer_input = binding_uses_hook(&binding);
+     let contains_gamepad = binding.kind == InputKindV1::Analog
+         || binding.directions.as_ref().is_some_and(|directions| {
+             direction_tokens(directions)
+@@ -1001,6 +1035,70 @@ fn normalize_supported_binding(
+     Ok((binding, binding_sha256))
+ }
+ 
++fn binding_uses_hook(binding: &InputBindingV1) -> bool {
++    binding.kind == InputKindV1::Absolute
++        || binding.directions.as_ref().is_some_and(|directions| {
++            direction_tokens(directions).into_iter().any(|token| {
++                matches!(
++                    token,
++                    DigitalInputTokenV1::Keyboard { .. }
++                        | DigitalInputTokenV1::MouseButton { .. }
++                        | DigitalInputTokenV1::Wheel { .. }
++                )
++            })
++        })
++}
++
++fn validate_test_setup(state: &InputServiceState, binding: &InputBindingV1) -> ResearchResult<()> {
++    if matches!(
++        state.phase,
++        NativeInputPhase::Running | NativeInputPhase::RunPrepared
++    ) {
++        return Err(CommandError::run_active());
++    }
++    // Tauri's focus events include the WebView child.
++    if !state.window_focused {
++        return Err(CommandError::forbidden(
++            "Focus the experiment window before testing input.",
++        ));
++    }
++    if binding_requires_region(binding)
++        && !state.regions.contains_key(&InputRegionPurpose::SetupTest)
++    {
++        return Err(CommandError::new(
++            "native_input_region_required",
++            "Register the visible Setup input-test region before testing mouse or wheel input.",
++        ));
++    }
++    Ok(())
++}
++
++fn listen_hook_unavailable() -> CommandError {
++    CommandError::new(
++        "native_input_unavailable",
++        "The native keyboard and mouse listener could not start. Test configured input again.",
++    )
++}
++
++fn start_listen_hook(
++    hook: &Hook,
++    state: &Arc<Mutex<InputServiceState>>,
++    dispatch_gate: &Arc<Mutex<()>>,
++) -> ResearchResult<mpsc::Receiver<()>> {
++    let (ready, ready_event) = mpsc::sync_channel(1);
++    let state = Arc::clone(state);
++    let dispatch_gate = Arc::clone(dispatch_gate);
++    hook.run_async(move |event: &Event| {
++        if event.event_type == EventType::HookEnabled {
++            let _ = ready.try_send(());
++        } else {
++            process_event(&state, &dispatch_gate, event);
++        }
++    })
++    .map_err(|_| listen_hook_unavailable())?;
++    Ok(ready_event)
++}
++
+ fn binding_requires_region(binding: &InputBindingV1) -> bool {
+     binding.kind == InputKindV1::Absolute
+         || binding.directions.as_ref().is_some_and(|directions| {
+@@ -1208,6 +1306,14 @@ fn process_event(
+     let sink_and_input;
+     {
+         let mut state = lock(shared);
++        // The Windows Runner accepts one source for this preset, even when both
++        // Windows input paths observe the same physical press.
++        if state.window_focused
++            && uses_raw_arrows(&state)
++            && matches!(token, DigitalInputTokenV1::Keyboard { .. })
++        {
++            return;
++        }
+         if !state.window_focused {
+             // Focus loss already published the semantic release. Still observe
+             // physical releases so a held signature cannot survive refocus, but
+@@ -1257,6 +1363,21 @@ fn process_event(
+     }
+ }
+ 
++fn uses_raw_arrows(state: &InputServiceState) -> bool {
++    state.raw_arrows_enabled
++        && matches!(
++            state.phase,
++            NativeInputPhase::Testing
++                | NativeInputPhase::Tested
++                | NativeInputPhase::RunPrepared
++                | NativeInputPhase::Running
++        )
++        && state
++            .binding
++            .as_ref()
++            .is_some_and(|binding| binding.preset == InputPresetV1::ArrowKeys)
++}
++
+ fn process_runner_escape(shared: &Arc<Mutex<InputServiceState>>, event: &Event) -> bool {
+     use monio::state::{MASK_ALT, MASK_CTRL, MASK_META, MASK_SHIFT};
+     if event.keyboard.as_ref().map(|key| key.key) != Some(monio::Key::Escape) {
+@@ -2074,6 +2195,13 @@ mod tests {
+         service.set_window_focused(false);
+         assert!(service.status().receipt.is_none());
+         assert_eq!(service.status().device_epoch, 2);
++        assert!(service.begin_test(arrow_binding()).is_err());
++        assert_eq!(service.status().phase, NativeInputPhase::Idle);
++        service.set_window_focused(true);
++        assert_eq!(
++            service.begin_test(arrow_binding()).unwrap().phase,
++            NativeInputPhase::Testing
++        );
+     }
+ 
+     #[test]
+@@ -2554,6 +2682,54 @@ mod tests {
+         assert!(lock(&received).is_empty());
+     }
+ 
++    #[test]
++    fn raw_arrow_preset_has_one_native_source_in_test_and_run() {
++        let service = ResearchInputService::for_tests();
++        service.enable_raw_arrows();
++        service.begin_test(arrow_binding()).unwrap();
++
++        process_event(
++            &service.state,
++            &service.dispatch_gate,
++            &Event::key_pressed(Key::ArrowUp, 0),
++        );
++        assert!(service.status().tested_directions.is_empty());
++        for code in ["ArrowUp", "ArrowDown", "ArrowLeft", "ArrowRight"] {
++            service.observe_raw_arrow(code, true);
++            service.observe_raw_arrow(code, false);
++        }
++        let receipt = service.status().receipt.unwrap();
++        let received = Arc::new(Mutex::new(Vec::new()));
++        let callback_received = Arc::clone(&received);
++        let authority = service
++            .prepare_run(arrow_binding(), &receipt.receipt_id, move |input| {
++                lock(&callback_received).push((
++                    input.direction,
++                    input.apply_step,
++                    input.input_active,
++                ));
++            })
++            .unwrap();
++        service.set_run_accepting(&authority, true).unwrap();
++        service.observe_raw_arrow("ArrowLeft", true);
++        service.observe_raw_arrow("ArrowLeft", true);
++        process_event(
++            &service.state,
++            &service.dispatch_gate,
++            &Event::key_released(Key::ArrowLeft, 0),
++        );
++        service.observe_raw_arrow("ArrowLeft", false);
++        service.set_window_focused(false);
++        service.observe_raw_arrow("ArrowRight", true);
++        assert_eq!(
++            *lock(&received),
++            [
++                (DirectionV1::Left, true, true),
++                (DirectionV1::Left, false, false)
++            ]
++        );
++    }
++
+     #[test]
+     fn pause_focus_and_layout_barriers_release_without_rearming_a_held_key() {
+         for barrier in ["pause", "focus", "layout"] {
+diff --git a/native/src/research_planner_recipe.rs b/native/src/research_planner_recipe.rs
+index 4a9f62a..bf02f06 100644
+--- a/native/src/research_planner_recipe.rs
++++ b/native/src/research_planner_recipe.rs
+@@ -332,9 +332,17 @@ impl PlannerRecipeV1 {
+     }
+ }
+ 
+-/// Check resource bounds before recursive JSON deserialization. Comparing exact
+-/// canonical bytes rejects duplicate keys even inside Value-dispatched owners.
+ pub(crate) fn read_value(bytes: &[u8]) -> ResearchResult<Value> {
++    read_json(bytes, true)
++}
++
++pub(crate) fn read_compact_value(bytes: &[u8]) -> ResearchResult<Value> {
++    read_json(bytes, false)
++}
++
++/// Bound depth before deserializing. Comparing canonical tokens rejects
++/// duplicate keys even inside Value-dispatched owners.
++fn read_json(bytes: &[u8], allow_manifest_whitespace: bool) -> ResearchResult<Value> {
+     if bytes.is_empty() {
+         return Err(invalid("Recipe must contain nonempty UTF-8 JSON."));
+     }
+@@ -365,15 +373,48 @@ pub(crate) fn read_value(bytes: &[u8]) -> ResearchResult<Value> {
+     let value: Value =
+         serde_json::from_slice(bytes).map_err(|_| invalid("Recipe must contain strict JSON."))?;
+     let mut canonical = canonical_json(&value, &[])?;
+-    canonical.push(b'\n');
+-    if canonical != bytes {
+-        return Err(invalid(
+-            "Recipe must use exact canonical JSON with one trailing LF.",
+-        ));
++    if allow_manifest_whitespace
++        && value["schema"] == SCHEMA
++        && value["version"].as_u64() == Some(6)
++    {
++        if !matches_canonical_tokens(bytes, &canonical) {
++            return Err(invalid(
++                "A Planner version 6 manifest requires canonical JSON tokens.",
++            ));
++        }
++    } else {
++        canonical.push(b'\n');
++        if canonical != bytes {
++            return Err(invalid(
++                "Recipe must use exact canonical JSON with one trailing LF.",
++            ));
++        }
+     }
+     Ok(value)
+ }
+ 
++fn matches_canonical_tokens(source: &[u8], canonical: &[u8]) -> bool {
++    let mut quoted = false;
++    let mut escaped = false;
++    let mut tokens = canonical.iter();
++    for byte in source {
++        if !quoted && matches!(byte, b' ' | b'\t' | b'\r' | b'\n') {
++            continue;
++        }
++        if tokens.next() != Some(byte) {
++            return false;
++        }
++        if escaped {
++            escaped = false;
++        } else if quoted && *byte == b'\\' {
++            escaped = true;
++        } else if *byte == b'"' {
++            quoted = !quoted;
++        }
++    }
++    tokens.next().is_none()
++}
++
+ pub fn parse_planner_recipe_bytes(bytes: &[u8]) -> ResearchResult<LoadedPlannerRecipe> {
+     let value = read_value(bytes)?;
+     let recipe: PlannerRecipeV1 = decode(value.clone())?;
+diff --git a/native/src/research_planner_recipe_v5.rs b/native/src/research_planner_recipe_v5.rs
+index ef68fcc..67fee3a 100644
+--- a/native/src/research_planner_recipe_v5.rs
++++ b/native/src/research_planner_recipe_v5.rs
+@@ -2,7 +2,7 @@
+ //! master4 semantic projection; the manifest hash binds paths and exact assets.
+ use crate::research_contracts::{canonical_json, canonical_sha256, validate_sha256};
+ use crate::research_error::{CommandError, ResearchResult};
+-use crate::research_planner_recipe::{read_value, RecipeIntegrityV1};
++use crate::research_planner_recipe::{read_compact_value, read_value, RecipeIntegrityV1};
+ use crate::research_planner_recipe_policy::PlannerRecipePolicyV1;
+ use crate::research_planner_recipe_v4::PlannerRecipeV4;
+ use serde::{Deserialize, Serialize, Serializer};
+@@ -313,7 +313,7 @@ impl PlannerRecipeV5 {
+                     "Questionnaire asset is missing, changed, or out of order.",
+                 ));
+             }
+-            let data = read_value(snapshot.source_text.as_bytes())?;
++            let data = read_compact_value(snapshot.source_text.as_bytes())?;
+             let definition = if entry.format == "surveyjs" {
+                 let mut value = entry.metadata.clone();
+                 value["surveyJson"] = data;
+diff --git a/native/src/research_planner_recipe_v6.rs b/native/src/research_planner_recipe_v6.rs
+index 5e7867b..1aede53 100644
+--- a/native/src/research_planner_recipe_v6.rs
++++ b/native/src/research_planner_recipe_v6.rs
+@@ -2,7 +2,7 @@
+ //! master4 questionnaire content behind the portable asset manifest.
+ use crate::research_contracts::{canonical_json, canonical_sha256};
+ use crate::research_error::{CommandError, ResearchResult};
+-use crate::research_planner_recipe::{read_value, RecipeIntegrityV1};
++use crate::research_planner_recipe::{read_compact_value, read_value, RecipeIntegrityV1};
+ use crate::research_planner_recipe_policy::{PlannerRecipePolicyV1, PlannerRecipePolicyV2};
+ use crate::research_planner_recipe_v4::PlannerRecipeV4;
+ use crate::research_planner_recipe_v5::{QuestionnaireAssetReference, QuestionnaireAssetSnapshot};
+@@ -141,7 +141,7 @@ impl PlannerRecipeV6 {
+                     "Questionnaire asset is missing, changed, or out of order.",
+                 ));
+             }
+-            let data = read_value(snapshot.source_text.as_bytes())?;
++            let data = read_compact_value(snapshot.source_text.as_bytes())?;
+             let definition = if entry.format == "surveyjs" {
+                 let mut value = entry.metadata.clone();
+                 value["surveyJson"] = data;
+@@ -233,6 +233,28 @@ mod tests {
+         let mut bytes = canonical_json(&manifest, &[]).unwrap();
+         bytes.push(b'\n');
+         let parsed = PlannerRecipeV6::read(&bytes, recipe.assets.clone()).unwrap();
++        let canonical_value = read_value(&bytes).unwrap();
++        let pretty = format!(
++            "{}\n",
++            serde_json::to_string_pretty(&canonical_value).unwrap()
++        );
++        for source in [&pretty, &pretty.replace('\n', "\r\n")] {
++            let loaded =
++                crate::research_planner_recipe_supported::parse_planner_recipe_asset_bytes_v6(
++                    source.as_bytes(),
++                    recipe.assets.clone(),
++                )
++                .unwrap();
++            assert_eq!(loaded.canonical_source_text, *source);
++            assert_eq!(
++                loaded.canonical_source_byte_sha256,
++                format!("{:x}", Sha256::digest(source.as_bytes()))
++            );
++        }
++        let duplicate = pretty.replace("\"version\": 6", "\"version\": 6, \"version\": 6");
++        assert!(PlannerRecipeV6::read(duplicate.as_bytes(), recipe.assets.clone()).is_err());
++        let changed = pretty.replace("\"fullAttempt\"", "\"activeVideoOnly\"");
++        assert!(PlannerRecipeV6::read(changed.as_bytes(), recipe.assets.clone()).is_err());
+         assert_eq!(
+             parsed.manifest.policy.acquisition_window,
+             crate::research_planner_recipe_policy::AcquisitionWindowV1::FullAttempt
+diff --git a/native/src/research_runner_master/bindings.rs b/native/src/research_runner_master/bindings.rs
+index a923ed9..c383962 100644
+--- a/native/src/research_runner_master/bindings.rs
++++ b/native/src/research_runner_master/bindings.rs
+@@ -3,7 +3,7 @@ use super::PreparedMaster;
+ use crate::{
+     research_error::{CommandError, ResearchResult},
+     research_workspace::{
+-        NativeMediaGrant, RunnerVideoBinding, RunnerVideoBindingV3, WorkspaceService,
++        MediaUrlReceipt, RunnerVideoBinding, RunnerVideoBindingV3, WorkspaceService,
+     },
+ };
+ 
+@@ -53,17 +53,11 @@ impl MasterVideoBinding {
+         };
+         asset["assetId"] == *id && asset["sourceRelativePath"] == *path
+     }
+-    pub(crate) fn workspace_file_id(&self) -> &str {
+-        match self {
+-            Self::Historical(value) => &value.workspace_file_id,
+-            Self::V3(value) => &value.workspace_file_id,
+-        }
+-    }
+-    pub(crate) fn issue_grant(
++    pub(crate) fn issue_html_url(
+         &self,
+         workspace: &WorkspaceService,
+         workspace_id: &str,
+-    ) -> ResearchResult<NativeMediaGrant> {
++    ) -> ResearchResult<MediaUrlReceipt> {
+         let (id, hash, bytes, mime) = match self {
+             Self::Historical(value) => (
+                 &value.workspace_file_id,
+@@ -78,6 +72,6 @@ impl MasterVideoBinding {
+                 &value.mime_type,
+             ),
+         };
+-        workspace.issue_native_media_grant(workspace_id, id, hash, bytes, mime)
++        workspace.issue_media_url(workspace_id, id, hash, bytes, mime)
+     }
+ }
+diff --git a/native/src/research_runner_master/commands.rs b/native/src/research_runner_master/commands.rs
+index 00046d7..03b00f0 100644
+--- a/native/src/research_runner_master/commands.rs
++++ b/native/src/research_runner_master/commands.rs
+@@ -88,18 +88,27 @@ pub async fn research_runner_master_html_video_url(
+     window: WebviewWindow,
+     workspace: State<'_, Arc<WorkspaceService>>,
+     runtime: State<'_, Arc<PackageProtocolRuntime>>,
++    master: State<'_, Arc<MasterRuntime>>,
+     request: MasterHtmlVideoRequest,
+ ) -> ResearchResult<MediaUrlReceipt> {
+     authorize(&window)?;
+     let workspace = Arc::clone(&workspace);
+     let runtime = Arc::clone(&runtime);
++    let master = Arc::clone(&master);
+     tauri::async_runtime::spawn_blocking(move || {
++        let prepared = PreparedMaster::read(
++            &request.source_text,
++            &request.participant_id,
++            request.selector,
++        )?;
++        if let Some(receipt) = master.current_video_url(
++            &request.workspace_id,
++            &prepared.plan.plan_identity_sha256,
++            request.protocol_step_position,
++        )? {
++            return Ok(receipt);
++        }
+         runtime.while_idle(|| {
+-            let prepared = PreparedMaster::read(
+-                &request.source_text,
+-                &request.participant_id,
+-                request.selector,
+-            )?;
+             let step = prepared
+                 .plan
+                 .steps
+diff --git a/native/src/research_runner_master/response.rs b/native/src/research_runner_master/response.rs
+index 61d29cf..6ec4456 100644
+--- a/native/src/research_runner_master/response.rs
++++ b/native/src/research_runner_master/response.rs
+@@ -210,6 +210,30 @@ mod tests {
+         });
+         assert_eq!(s.x, 0.5);
+     }
++
++    #[test]
++    fn short_repeat_intervals_use_the_authored_deadline() {
++        for delay_ms in [5, 70] {
++            let t = Instant::now();
++            let mut config = configuration();
++            config.mode = FeedbackResponseModeV2::Stepwise;
++            config.hold_rule = FeedbackHoldRuleV2::RepeatWhileHeld;
++            config.grid.columns = 9;
++            config.repeat_delay_ms = delay_ms;
++            let delay = Duration::from_millis(delay_ms.into());
++            let mut response = ResponseState::new(config, t);
++
++            response.digital(edge(DirectionV1::Right, true, t));
++            response.advance(t + delay - Duration::from_millis(1));
++            assert_eq!(response.x, 0.25);
++            assert_eq!(response.advance(t + delay), 0);
++            assert_eq!(response.x, 0.5);
++            response.digital(edge(DirectionV1::Right, false, t + delay));
++            response.advance(t + delay * 3);
++            assert_eq!(response.x, 0.5);
++        }
++    }
++
+     #[test]
+     fn analogue_is_position_and_stepwise_snaps_without_duration_velocity() {
+         let t = Instant::now();
+diff --git a/native/src/research_runner_master/runtime.rs b/native/src/research_runner_master/runtime.rs
+index 9a00b18..f653367 100644
+--- a/native/src/research_runner_master/runtime.rs
++++ b/native/src/research_runner_master/runtime.rs
+@@ -11,7 +11,7 @@ use crate::research_native_protocol::{
+ };
+ use crate::research_participant::{validate_participant_code, TransientParticipant};
+ use crate::research_recorder::RecorderService;
+-use crate::research_workspace::WorkspaceService;
++use crate::research_workspace::{MediaUrlReceipt, WorkspaceService};
+ use serde::{Deserialize, Serialize};
+ use serde_json::{json, Value};
+ use std::sync::atomic::{AtomicBool, Ordering};
+@@ -392,6 +392,8 @@ impl From<MasterActionV2> for MasterAction {
+ pub(crate) type Message = (MasterAction, mpsc::Sender<ResearchResult<MasterStatus>>);
+ struct Active {
+     run_id: String,
++    workspace_id: String,
++    video_url: Arc<Mutex<Option<MediaUrlReceipt>>>,
+     sender: SyncSender<Message>,
+     status: Arc<Mutex<MasterStatus>>,
+     worker: JoinHandle<()>,
+@@ -658,9 +660,10 @@ impl MasterRuntime {
+                 })?;
+             let receipt = storage.receipt.clone();
+             let (sender, receiver) = mpsc::sync_channel(32);
++            let workspace_id = request.workspace_id;
+             let mut worker = MasterWorker::new(
+                 prepared,
+-                request.workspace_id,
++                workspace_id.clone(),
+                 bindings,
+                 storage,
+                 authority.clone(),
+@@ -670,6 +673,7 @@ impl MasterRuntime {
+                 lease,
+             )?;
+             let status = Arc::clone(&worker.public);
++            let video_url = Arc::clone(&worker.video_url);
+             let cancellation = Arc::clone(&worker.cancellation);
+             let handle = thread::Builder::new()
+                 .name("runner-master".into())
+@@ -684,6 +688,8 @@ impl MasterRuntime {
+                 .map_err(CommandError::io)?;
+             *active = Some(Active {
+                 run_id,
++                workspace_id,
++                video_url,
+                 sender,
+                 status,
+                 worker: handle,
+@@ -697,6 +703,33 @@ impl MasterRuntime {
+     pub fn status(&self) -> Option<MasterStatus> {
+         lock(&self.active).as_ref().map(|a| lock(&a.status).clone())
+     }
++
++    pub(crate) fn current_video_url(
++        &self,
++        workspace_id: &str,
++        plan_identity: &str,
++        position: u32,
++    ) -> ResearchResult<Option<MediaUrlReceipt>> {
++        let active = lock(&self.active);
++        let Some(run) = active.as_ref().filter(|run| !run.worker.is_finished()) else {
++            return Ok(None);
++        };
++        let status = lock(&run.status);
++        if run.workspace_id != workspace_id
++            || status.plan_identity_sha256 != plan_identity
++            || !status.active
++            || status.position != position
++            || status.phase != MasterPhase::Preparing
++        {
++            return Err(CommandError::forbidden(
++                "The request does not match the video being prepared in the active attempt.",
++            ));
++        }
++        let receipt = lock(&run.video_url).clone();
++        receipt.map(Some).ok_or_else(|| {
++            CommandError::forbidden("The active video has no verified playback URL.")
++        })
++    }
+     pub(crate) fn require_version(&self, run_id: &str, version: u32) -> ResearchResult<()> {
+         let active = lock(&self.active);
+         let a = active
+diff --git a/native/src/research_runner_master/worker.rs b/native/src/research_runner_master/worker.rs
+index 752bd81..d76cf6a 100644
+--- a/native/src/research_runner_master/worker.rs
++++ b/native/src/research_runner_master/worker.rs
+@@ -16,7 +16,7 @@ use crate::{
+     research_native_protocol::{input_mailbox::ProtocolInputMailbox, runtime::CompanionLease},
+     research_recorder::RecorderService,
+     research_timing::DeadlineClock,
+-    research_workspace::WorkspaceService,
++    research_workspace::{MediaUrlReceipt, WorkspaceService},
+ };
+ use serde_json::{json, Value};
+ use std::sync::atomic::{AtomicBool, Ordering};
+@@ -39,6 +39,7 @@ pub(crate) struct MasterWorker {
+     recorder: Arc<RecorderService>,
+     _lease: CompanionLease,
+     pub public: Arc<Mutex<MasterStatus>>,
++    pub(crate) video_url: Arc<Mutex<Option<MediaUrlReceipt>>>,
+     state: MasterStatus,
+     response: ResponseState,
+     markers: MasterMarkers,
+@@ -48,7 +49,6 @@ pub(crate) struct MasterWorker {
+     transition_started: Instant,
+     occurrence: String,
+     opened: bool,
+-    bound_file: Option<String>,
+     clock: Option<DeadlineClock>,
+     interval_deadline: Option<Instant>,
+     answers: FormAnswers,
+@@ -161,6 +161,7 @@ impl MasterWorker {
+             recorder,
+             _lease: lease,
+             public: Arc::new(Mutex::new(state.clone())),
++            video_url: Arc::new(Mutex::new(None)),
+             state,
+             response,
+             markers,
+@@ -170,7 +171,6 @@ impl MasterWorker {
+             transition_started: now,
+             occurrence: String::new(),
+             opened: false,
+-            bound_file: None,
+             clock,
+             interval_deadline: None,
+             answers: Default::default(),
+@@ -558,16 +558,15 @@ impl MasterWorker {
+                 invalid("The video occurrence has no exact native asset/location binding.")
+             })?
+             .clone();
+-        let bound_file = binding.workspace_file_id().to_owned();
+         let workspace = Arc::clone(&self.workspace);
+         let workspace_id = self.workspace_id.clone();
+         // Full-attempt sampling continues while the current file identity is
+         // revalidated. Preparing has occurrence context but never claims play.
+         self.state.phase = MasterPhase::Preparing;
+-        let _grant = self.perform_while_sampling("master-media-verification", move || {
+-            binding.issue_grant(&workspace, &workspace_id)
++        let grant = self.perform_while_sampling("master-media-verification", move || {
++            binding.issue_html_url(&workspace, &workspace_id)
+         })?;
+-        self.bound_file = Some(bound_file);
++        *lock(&self.video_url) = Some(grant);
+         // No position has been observed yet; entering the step is not playback.
+         self.state.media_time_ms = None;
+         Ok(())
+@@ -759,7 +758,7 @@ impl MasterWorker {
+             })
+             .transpose()?;
+         self.state.sample_count += 1;
+-        let mappings = &feedback.mappings;
++        let mappings = feedback.mapping_values(x, y);
+         let (version, phase, entry_id, execution_id) = if self.evidence_v2() {
+             let context = (!self.occurrence.is_empty())
+                 .then(|| self.current().map(|step| step.entry_id.clone()))
+@@ -778,7 +777,7 @@ impl MasterWorker {
+                 Some(self.occurrence.clone()),
+             )
+         };
+-        let mut sample = json!({"schema":"affect-runner-master-sample","version":version,"sequence":self.state.sample_count,"runId":self.state.run_id,"attemptId":self.state.attempt_id,"participantId":self.state.participant_id,"recipeSourceByteSha256":self.state.recipe_source_byte_sha256,"planIdentitySha256":self.state.plan_identity_sha256,"phase":phase,"entryId":entry_id,"executionId":execution_id,"monotonicMs":self.elapsed(),"lslTimeSeconds":lsl,"mediaTimeMs":self.state.media_time_ms,"sampleRateHz":self.prepared.loaded.recipe.policy().sampling_frequency_hz,"scheduledElapsedMs":due.scheduled_elapsed.as_secs_f64()*1000.,"observedElapsedMs":due.observed_elapsed.as_secs_f64()*1000.,"schedulerLatenessMs":due.lateness.as_secs_f64()*1000.,"schedulerJitterMs":due.jitter_ms,"stateAnchorAgeMs":now.saturating_duration_since(self.response.anchor).as_secs_f64()*1000.,"missedSlotsBefore":due.missed_slots_before,"valence":x,"arousal":y,"radius":radius,"angleDegrees":angle,"inputActive":active,"animationActive":animation,"inputKind":feedback.input.kind,"feedbackVisible":feedback_presented && !feedback.visual.hide_feedback,"oscillationFrequency":mappings.oscillation_frequency.evaluate(x,y),"edgeSmoothness":mappings.edge_smoothness.evaluate(x,y),"projectionAmplitude":mappings.projection_amplitude.evaluate(x,y),"pulseSynchrony":mappings.pulse_synchrony.evaluate(x,y),"waveSizeVariation":mappings.wave_size_variation.evaluate(x,y),"saturation":mappings.saturation.evaluate(x,y)});
++        let mut sample = json!({"schema":"affect-runner-master-sample","version":version,"sequence":self.state.sample_count,"runId":self.state.run_id,"attemptId":self.state.attempt_id,"participantId":self.state.participant_id,"recipeSourceByteSha256":self.state.recipe_source_byte_sha256,"planIdentitySha256":self.state.plan_identity_sha256,"phase":phase,"entryId":entry_id,"executionId":execution_id,"monotonicMs":self.elapsed(),"lslTimeSeconds":lsl,"mediaTimeMs":self.state.media_time_ms,"sampleRateHz":self.prepared.loaded.recipe.policy().sampling_frequency_hz,"scheduledElapsedMs":due.scheduled_elapsed.as_secs_f64()*1000.,"observedElapsedMs":due.observed_elapsed.as_secs_f64()*1000.,"schedulerLatenessMs":due.lateness.as_secs_f64()*1000.,"schedulerJitterMs":due.jitter_ms,"stateAnchorAgeMs":now.saturating_duration_since(self.response.anchor).as_secs_f64()*1000.,"missedSlotsBefore":due.missed_slots_before,"valence":x,"arousal":y,"radius":radius,"angleDegrees":angle,"inputActive":active,"animationActive":animation,"inputKind":feedback.input.kind,"feedbackVisible":feedback_presented && !feedback.visual.hide_feedback,"oscillationFrequency":mappings.oscillation_frequency,"edgeSmoothness":mappings.edge_smoothness,"projectionAmplitude":mappings.projection_amplitude,"pulseSynchrony":mappings.pulse_synchrony,"waveSizeVariation":mappings.wave_size_variation,"saturation":mappings.saturation});
+         if version == 1 {
+             sample.as_object_mut().unwrap().remove("phase");
+         }
+@@ -956,7 +955,10 @@ impl MasterWorker {
+         result
+     }
+     fn stop_media(&mut self) -> ResearchResult<()> {
+-        self.bound_file = None;
++        if let Some(grant) = lock(&self.video_url).take() {
++            self.workspace
++                .release_media_url(&self.workspace_id, &grant.media_grant_id);
++        }
+         Ok(())
+     }
+     fn next(&mut self) -> ResearchResult<()> {
+diff --git a/native/src/research_workspace.rs b/native/src/research_workspace.rs
+index b68c9f9..fe01995 100644
+--- a/native/src/research_workspace.rs
++++ b/native/src/research_workspace.rs
+@@ -1196,6 +1196,13 @@ impl WorkspaceService {
+         })
+     }
+ 
++    pub(crate) fn release_media_url(&self, workspace_id: &str, grant_id: &str) {
++        let mut guard = self.lock_selected();
++        if let Ok(workspace) = selected_mut(&mut guard, workspace_id) {
++            workspace.media_grants.remove(grant_id);
++        }
++    }
++
+     pub(crate) fn issue_native_media_grant(
+         &self,
+         workspace_id: &str,
+@@ -1408,7 +1415,8 @@ impl WorkspaceService {
+             ));
+         }
+         let candidate = &mut workspace.scanned[candidate_index];
+-        candidate.duration_ms = Some(observed_duration_ms);
++        // The catalogue binds whole milliseconds. Frame positions were checked against the original duration.
++        candidate.duration_ms = Some(observed_duration_ms.round());
+         candidate.decode_status = DecodeStatus::AttestedUnqualified;
+         candidate.decode_backend = Some(DecodeBackend::WebviewVideoFrameCallback);
+         candidate.decode_attestation = Some(DecodeEvidence::RepresentativeFramesV1);
+@@ -3609,6 +3617,8 @@ mod tests {
+                 &item.mime_type,
+             )
+             .unwrap();
++        let observed_duration_ms = 1_000.6;
++        let positions = representative_positions_ms(observed_duration_ms);
+         let summary = service
+             .attest_workspace_decode(DecodeAttestationRequest {
+                 attestation_kind: DecodeAttestationKind::AttestRepresentativeFramesV1,
+@@ -3619,15 +3629,17 @@ mod tests {
+                 sha256: item.sha256.clone(),
+                 byte_length: item.byte_length,
+                 mime_type: item.mime_type.clone(),
+-                observed_duration_ms: Some(1_000.0),
++                observed_duration_ms: Some(observed_duration_ms),
+                 video_width: Some(1_920),
+                 video_height: Some(1_080),
+                 muted_playback_ms: Some(100.0),
+-                decoded_positions_ms: vec![100.0, 500.0, 900.0],
++                decoded_positions_ms: positions.to_vec(),
+             })
+             .unwrap();
+-        assert_eq!(summary.duration_ms, Some(1_000.0));
++        assert_eq!(summary.duration_ms, Some(1_001.0));
++        assert_eq!(summary.decoded_positions_ms, positions);
+         let source = summary.source.as_ref().unwrap();
++        assert_eq!(source.duration_ms, 1_001.0);
+         let core = serde_json::json!({
+             "schema": "affect-research-video-catalogue-contribution",
+             "version": 2,
+@@ -3640,7 +3652,7 @@ mod tests {
+                 "packageRelativePath": format!("assets/{}", source.relative_path),
+                 "sha256": item.sha256,
+                 "byteLength": item.byte_length,
+-                "durationMs": 1_000,
++                "durationMs": 1_001,
+                 "geometry": summary.display_geometry
+             }]
+         });
+@@ -3669,7 +3681,7 @@ mod tests {
+         assert_eq!(runner[0].sha256, item.sha256);
+         assert_eq!(runner[0].byte_length, item.byte_length);
+         assert_eq!(runner[0].mime_type, item.mime_type);
+-        assert_eq!(runner[0].duration_ms, 1_000);
++        assert_eq!(runner[0].duration_ms, 1_001);
+         assert_eq!(
+             (
+                 runner[0].display_geometry.display_width_px,
+diff --git a/native/src/windows_runner_arrows.rs b/native/src/windows_runner_arrows.rs
+new file mode 100644
+index 0000000..7abff49
+--- /dev/null
++++ b/native/src/windows_runner_arrows.rs
+@@ -0,0 +1,50 @@
++use crate::research_input::ResearchInputService;
++use std::sync::Arc;
++use tauri::EventLoopMessage;
++use tauri_runtime_wry::tao::{
++    event::{DeviceEvent, ElementState, Event},
++    event_loop::{ControlFlow, EventLoopProxy, EventLoopWindowTarget},
++    keyboard::KeyCode,
++};
++use tauri_runtime_wry::{
++    Context, EventLoopIterationContext, Message, Plugin, PluginBuilder, WebContextStore,
++};
++
++pub(crate) struct RunnerArrows(pub Arc<ResearchInputService>);
++
++impl PluginBuilder<EventLoopMessage> for RunnerArrows {
++    type Plugin = Self;
++
++    fn build(self, _context: Context<EventLoopMessage>) -> Self {
++        self
++    }
++}
++
++impl Plugin<EventLoopMessage> for RunnerArrows {
++    fn on_event(
++        &mut self,
++        event: &Event<Message<EventLoopMessage>>,
++        _event_loop: &EventLoopWindowTarget<Message<EventLoopMessage>>,
++        _proxy: &EventLoopProxy<Message<EventLoopMessage>>,
++        _control_flow: &mut ControlFlow,
++        _context: EventLoopIterationContext<'_, EventLoopMessage>,
++        _web_context: &WebContextStore,
++    ) -> bool {
++        if let Event::DeviceEvent {
++            event: DeviceEvent::Key(key),
++            ..
++        } = event
++        {
++            let code = match key.physical_key {
++                KeyCode::ArrowUp => "ArrowUp",
++                KeyCode::ArrowDown => "ArrowDown",
++                KeyCode::ArrowLeft => "ArrowLeft",
++                KeyCode::ArrowRight => "ArrowRight",
++                _ => return false,
++            };
++            self.0
++                .observe_raw_arrow(code, key.state == ElementState::Pressed);
++        }
++        false
++    }
++}
+diff --git a/test/research-planner-questionnaire-manifest.test.js b/test/research-planner-questionnaire-manifest.test.js
+index a525330..97b1356 100644
+--- a/test/research-planner-questionnaire-manifest.test.js
++++ b/test/research-planner-questionnaire-manifest.test.js
+@@ -4,12 +4,12 @@ import { readFileSync, mkdtempSync, mkdirSync, writeFileSync, rmSync } from "nod
+ import { tmpdir } from "node:os";
+ import { join, dirname } from "node:path";
+ import { spawnSync } from "node:child_process";
+-import { canonicalJson, canonicalSha256 } from "../experiment-planner/web/src/research/canonical.js";
++import { canonicalJson, canonicalSha256, sha256Hex } from "../experiment-planner/web/src/research/canonical.js";
+ import { parseSupportedPlannerRecipe, parsePlannerRecipeV4 } from "../experiment-planner/web/src/research/planner-recipe.js";
+ import { externalizePlannerRecipe, parsePlannerRecipeV5, compilePlannerAssetDocument } from "../experiment-planner/web/src/research/planner-recipe-assets.js";
+ import { plannerRecipeTransportText } from "../experiment-planner/web/src/research/planner-recipe-transport.js";
+ import { preparePlannerRecipeReopen } from "../experiment-planner/web/src/research/planner-recipe-restore.js";
+-import { resolveRunnerSelection } from "../experiment-runner/src/recipe.js";
++import { readRunnerRecipe, resolveRunnerSelection } from "../experiment-runner/src/recipe.js";
+ import { informationFixture, frameRecords } from "./fixtures/runner-information-fixture.js";
+ import { inspectInformationStream } from "../experiment-runner/src/information-stream.js";
+ 
+@@ -103,14 +103,42 @@ test("master6 makes full-attempt affect acquisition explicit without changing qu
+   assert.equal(saved.recipe.policy.acquisitionWindow, "fullAttempt");
+   assert.equal(saved.recipe.integrity.algorithmVersion, "planner-questionnaire-assets-v2");
+   assert.deepEqual(saved.resolvedRecipe.segments.P2.questionnaires.definitions, historical.recipe.segments.P2.questionnaires.definitions);
+-  const reopened = await parseSupportedPlannerRecipe(encoder.encode(plannerRecipeTransportText(saved)));
+-  const plan = await resolveRunnerSelection(reopened, "P001", ["both", "en"], reopened.recipe.segments.P3.variants[0].variantId);
++  const formatted = `${JSON.stringify(JSON.parse(saved.canonicalSourceText), null, 2)}\n`;
++  const reopened = await readRunnerRecipe(encoder.encode(formatted), saved.questionnaireAssets);
++  assert.equal(reopened.canonicalSourceText, formatted);
++  assert.equal(reopened.canonicalSourceByteSha256, await sha256Hex(formatted));
++  const transported = await readRunnerRecipe(encoder.encode(plannerRecipeTransportText(reopened)));
++  assert.deepEqual(transported, reopened);
++  const select = recipe => resolveRunnerSelection(recipe, "P001", ["both", "en"], recipe.recipe.segments.P3.variants[0].variantId);
++  const plan = await select(transported);
++  const compactPlan = await select(saved);
++  assert.deepEqual(plan.steps, compactPlan.steps);
++  assert.deepEqual(plan.selected, compactPlan.selected);
+   assert.equal(plan.version, 6);
+   assert.equal(plan.algorithmVersion, "master-sequence-v6");
+   assert.equal(plan.selected.policy.version, 2);
+   assert.equal(plan.selected.policy.acquisitionWindow, "fullAttempt");
+ });
+ 
++test("master6 preserves feedback switches and fixed values through save, reopen and selection", async () => {
++  const { integrity, ...core } = structuredClone(historical.recipe);
++  core.version = 6;
++  core.policy = { ...core.policy, version: 2, acquisitionWindow: "activeVideoOnly" };
++  const feedback = core.segments.P5;
++  core.segments.P5 = { ...feedback, version: 4, gridColor: "#ffffff",
++    mappingEnabled: { oscillationFrequency: true, edgeSmoothness: false, projectionAmplitude: false,
++      pulseSynchrony: true, waveSizeVariation: true, saturation: false, color: true },
++    fixedMappingValues: { oscillationFrequency: 1, edgeSmoothness: 0.3, projectionAmplitude: 0.7,
++      pulseSynchrony: 0.2, waveSizeVariation: 0.5, saturation: 0.4 } };
++  const saved = await compilePlannerAssetDocument(core);
++  const bytes = encoder.encode(saved.canonicalSourceText);
++  const planner = await parseSupportedPlannerRecipe(bytes, saved.questionnaireAssets);
++  const runner = await readRunnerRecipe(bytes, saved.questionnaireAssets);
++  const plan = await resolveRunnerSelection(runner, "P001", ["both", "en"], runner.recipe.segments.P3.variants[0].variantId);
++  assert.deepEqual(planner.recipe.segments.P5, core.segments.P5);
++  assert.deepEqual(plan.selected.feedback, core.segments.P5);
++});
++
+ test("two clean independent processes reconstruct every variant/language from the same read-only file tree", () => {
+   const root = mkdtempSync(join(tmpdir(), "affect-manifest-"));
+   try {
+diff --git a/test/research-runner-master.test.js b/test/research-runner-master.test.js
+index 8bba2b0..9a65e02 100644
+--- a/test/research-runner-master.test.js
++++ b/test/research-runner-master.test.js
+@@ -7,11 +7,55 @@ import { enumerateLanguageRoutesV1 } from "../experiment-planner/web/src/researc
+ import { reconstructPlannerRecipeSelectionV1 } from "../experiment-planner/web/src/research/planner-recipe.js";
+ import { assertMasterPlanParity, resolveMasterDesktopLayoutProjection } from "../experiment-runner/src/master-presentation.js";
+ import { masterTimeline } from "../experiment-runner/src/master-recipe.js";
++import { validateVersionedFeedbackContribution } from "../experiment-planner/web/src/research/feedback-settings.js";
++import { resolveFeedbackEnvelopeV2 } from "../experiment-planner/web/src/research/feedback-layout.js";
++import { resolveFeedbackFill } from "../experiment-planner/web/src/research/preview-appearance.js";
++import { rgbToHsv } from "../experiment-planner/web/src/math.js";
+ const load = async name => readRunnerRecipe(await readFile(new URL(`./fixtures/${name}.canonical.json`, import.meta.url)));
+ const near = (a, b) => assert.ok(Math.abs(a - b) < 1e-8, `${a} != ${b}`);
+ const inside = (box, screen) => box.x >= -1e-8 && box.y >= -1e-8
+   && box.x + box.width <= screen.width + 1e-8 && box.y + box.height <= screen.height + 1e-8;
+ 
++test("P5 v4 fixes disabled feedback properties and bounds the chosen amplitude", async () => {
++  const { recipe } = await load("planner-recipe-current-v1");
++  const previous = recipe.segments.P5;
++  const draft = { ...previous, version: 4, gridColor: "#ffffff",
++    mappingEnabled: { oscillationFrequency: false, edgeSmoothness: false, projectionAmplitude: false,
++      pulseSynchrony: false, waveSizeVariation: false, saturation: false, color: false },
++    fixedMappingValues: { oscillationFrequency: 0, edgeSmoothness: 0.3, projectionAmplitude: 0.9,
++      pulseSynchrony: 0.6, waveSizeVariation: 0.7, saturation: 0.4 } };
++  const feedback = validateVersionedFeedbackContribution(draft);
++  for (const [x, y] of [[-1, 0.5], [0, 0], [1, -0.5]]) {
++    const state = runnerMasterFeedbackState(feedback, x, y);
++    for (const [key, value] of Object.entries({ frequency: 0, edgeSmoothness: 0.3, amplitude: 0.9,
++      pulseSynchrony: 0.6, waveVariation: 0.7, saturation: 0.4, colorMappingEnabled: false,
++      saturationMappingEnabled: false })) assert.equal(state[key], value, key);
++  }
++  for (const mode of ["axes", "corners"]) {
++    const colors = { ...feedback.visual.colors, idle: "#9ca3af" };
++    const unlockedColors = [[-1, 0.5], [0, 0], [1, -0.5]].map(([x, y]) =>
++      resolveFeedbackFill({ ...runnerMasterFeedbackState(feedback, x, y), colors, colorMappingEnabled: true }, mode));
++    assert.ok(new Set(unlockedColors).size > 1, mode + " hue remains mapped");
++    for (const paint of unlockedColors) {
++      const [, saturation] = rgbToHsv(...paint.match(/\d+/gu).map(Number));
++      assert.ok(Math.abs(saturation - 0.4) < 0.01, mode + " saturation stays fixed");
++    }
++    const first = resolveFeedbackFill({ ...runnerMasterFeedbackState(feedback, -1, 0), colors }, mode);
++    const last = resolveFeedbackFill({ ...runnerMasterFeedbackState(feedback, 1, 0), colors }, mode);
++    assert.equal(first, last);
++  }
++  const mixed = validateVersionedFeedbackContribution({ ...draft,
++    mappingEnabled: { ...draft.mappingEnabled, oscillationFrequency: true } });
++  assert.notEqual(runnerMasterFeedbackState(mixed, 0, -1).frequency, runnerMasterFeedbackState(mixed, 0, 1).frequency);
++  const flubber = { ...feedback, visual: { ...feedback.visual, hideFeedback: false },
++    presentation: { ...feedback.presentation, renderer: "flubber", halo: { ...feedback.presentation.halo, gradient: false } } };
++  near(resolveFeedbackEnvelopeV2(flubber, 200).flubber.halfExtentAtUnitWidth, (1 + 0.9 * 1.7 + 0.0001) / 3.24);
++  for (const bad of [null, "0.4", -1, 1.01, Infinity]) {
++    assert.throws(() => validateVersionedFeedbackContribution({ ...draft, fixedMappingValues: { ...draft.fixedMappingValues, saturation: bad } }));
++  }
++  assert.throws(() => validateVersionedFeedbackContribution({ ...draft, mappingEnabled: { ...draft.mappingEnabled, color: null } }));
++});
++
+ test("Runner preserves the complete master across every explicit variant/language selection", async () => {
+   for (const name of ["planner-recipe-current-v1", "planner-recipe-locations-current-v1", "planner-recipe-deep-language-v1"]) {
+     const receipt = await load(name), source = receipt.canonicalSourceText;

@@ -92,16 +92,17 @@ session. Do not infer protocol completion from `End` alone.
 
 ## Planner and Runner compatibility
 
-The intended workflow is **Experiment Planner → the same versioned experiment
-JSON and assets → Experiment Runner or VLC+**, with explicit capability checks.
-That complete-recipe workflow remains to be implemented in VLC+.
+**Set up the experiment once in Ledger.** Keep the final JSON with its
+project assets. Give that same file to Experiment Runner or use **Flubber →
+Open Ledger experiment…** in a Windows VLC+ build containing experiment mode.
+Choose the participant, language and saved variant, then complete the configured
+input test. The experiment window uses the saved study settings and plays
+the selected videos through VLC. No extra feedback preset is required.
 
-Today VLC+ imports Planner's standalone `vlc-flubber-appearance/v1` JSON and
-reads/writes its own `vlc-feedback-settings/v4` settings, with v2 and v3 imports supported. A complete Planner
-master JSON, language route, questionnaire protocol or experiment schedule
-cannot yet be executed here. The formats are distinct and must not be renamed
-or silently converted. See [JSON formats](docs/experiment-formats.md) and
-[Planner integration](for-ai/PLANNER-INTEGRATION.md).
+The published 0.3.5 installer predates experiment mode. For the source build,
+see [build and compatibility notes](docs/experiment-formats.md). Desktop
+playback cannot substitute for XR. Resuming a partial attempt is unavailable.
+Use **Flubber → Settings** for ordinary player snapshots and appearance files.
 
 [Example appearance JSON](examples/planner-appearance.v1.json) was generated
 using the original Planner exporter at the pinned extraction commit.

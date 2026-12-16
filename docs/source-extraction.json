@@ -214,7 +214,7 @@
       "upstreamSha256": "c12c4e801db760e702dbd5170b2038d33e82a1e4017570a4bda642e5fc5a9c6e",
       "adapted": true,
       "adaptation": "Connect VLC interaction events to LSL and the Recorder lock, and expose shared and representation settings in the Flubber menu.",
-      "standaloneSha256": "94a5c96414bb8d5d760851d7507baa09e86af3012a0495a9f189384b30bc1aa2"
+      "standaloneSha256": "4e1b9e62487047d30e063c73bb51a93abc02873e96d45c469f3e7010a10c222d"
     },
     {
       "path": "licenses/AFFECT-RESEARCH-BSD-3-Clause.txt",

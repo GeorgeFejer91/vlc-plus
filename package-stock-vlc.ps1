@@ -106,6 +106,8 @@ $launcher = Join-Path $stage 'vlc.exe'
 Copy-Item -LiteralPath $LauncherExePath -Destination $launcher -Force
 $bridge = Join-Path $stage 'flubber_bridge.dll'
 Copy-Item -LiteralPath $BridgeDllPath -Destination $bridge -Force
+$ledger = Join-Path $build 'ledger'
+Copy-Item -LiteralPath (Join-Path $ledger 'vlc-experiment.exe') -Destination $stage
 
 # VLC already supports an executable-local portable profile. Use it so VLC+
 # never shares Qt settings with an ordinary VLC installation.
@@ -175,6 +177,7 @@ if (Test-Path -LiteralPath $pluginCache -PathType Leaf) {
 
 $sourceDestination = Join-Path $stage 'source'
 New-Item -ItemType Directory -Force -Path $sourceDestination | Out-Null
+Copy-Item -LiteralPath (Join-Path $ledger 'runner-source.zip') -Destination $sourceDestination
 $repository = (& git -C $project rev-parse --show-toplevel).Trim()
 if ($LASTEXITCODE -ne 0) { throw 'Git repository unavailable for source packaging.' }
 $sourceState = @(& git -C $repository status --porcelain)
@@ -209,6 +212,8 @@ New-Item -ItemType Directory -Force -Path (Join-Path $stage 'licenses') | Out-Nu
 Copy-Item -LiteralPath (Join-Path $project 'LICENSE') `
     -Destination (Join-Path $stage 'licenses\VLC-PLUS-GPL-2.0.txt')
 Copy-Item -Path (Join-Path $project 'licenses\*') -Destination (Join-Path $stage 'licenses')
+Copy-Item -LiteralPath (Join-Path $ledger 'source\LICENSE') -Destination (Join-Path $stage 'licenses\Experiment-Runner.txt')
+Copy-Item -LiteralPath (Join-Path $ledger 'source\experiment-runner\dist\surveyjs-notices.txt') -Destination (Join-Path $stage 'licenses')
 
 $dependencyBinaries = @($qwindows, $qoffscreen, $vistaStyle, $svgIcon, $svgImage) +
     @($runtimeDlls | ForEach-Object { Join-Path $MinGwBin $_ })
@@ -228,7 +233,7 @@ $manifest = [ordered]@{
 }
 foreach ($name in @('vlc.exe', 'libvlc.dll', 'libvlccore.dll',
                    'plugins\gui\libqt_plugin.dll',
-                   'flubber_bridge.dll', 'qt.conf',
+                   'flubber_bridge.dll', 'vlc-experiment.exe', 'qt.conf',
                    'qt5\plugins\platforms\qwindows.dll',
                    'qt5\plugins\platforms\qoffscreen.dll',
                    'qt5\plugins\styles\qwindowsvistastyle.dll',
